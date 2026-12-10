@@ -1,0 +1,1008 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attention and Transformers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=STIX+Two+Text:ital,wght@0,400;0,600;1,400;1,600&display=swap">
+<style>
+/* VOICE  a 3Blue1Brown-style lecture, calm and exact, dark like a chalkboard
+   IDEA   a step-by-step animated lesson the TA clicks through live
+   PICTURE one large stage per step: real-looking vectors, matrices, grids, arrows in space
+   COLOUR near-black ground, chalk white ink; query blue, key yellow, value green, coral for problems
+   TYPE   STIX Two Text for words, numbers and math; Inter for cue text and controls
+   LAYOUT 1600x900 frame scaled to the window: stage left, cue column right, notes drawer below */
+:root{color-scheme:dark;--bg:#0b0d10;--panel:#151820;--panel2:#1c2029;--line:#2c313c;--ink:#ecebe7;--mut:#9aa1ad;--dim:#6b717d;--q:#5cc8e6;--k:#f2c85b;--v:#8bc86a;--warn:#e8836b;--serif:'STIX Two Text',Georgia,'Times New Roman',serif;--sans:Inter,system-ui,-apple-system,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow:hidden}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#frame{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0}
+#top{position:absolute;left:48px;right:48px;top:22px;height:40px;display:flex;align-items:center;gap:18px}
+#chap{font:600 18px var(--sans);color:var(--k);white-space:nowrap}
+#prog{flex:1;height:4px;background:var(--line);border-radius:2px;overflow:hidden;position:relative}
+#prog b{position:absolute;top:0;bottom:0;width:3px;margin-left:-1px;background:var(--bg)}
+#prog i{display:block;height:100%;width:0;background:var(--mut);transition:width .4s}
+#count{font:500 16px var(--sans);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+#menuBtn,#notesBtn{background:var(--panel);color:var(--mut);border:1px solid var(--line);border-radius:8px;font:500 15px var(--sans);padding:6px 12px;cursor:pointer}
+#menuBtn:hover,#notesBtn:hover{color:var(--ink);border-color:var(--mut)}
+#stage{position:absolute;left:48px;top:84px;width:1120px;height:780px}
+#cue{position:absolute;left:1210px;top:96px;width:350px;bottom:60px;display:flex;flex-direction:column;gap:18px}
+#cue h2{margin:0;font:600 32px/1.15 var(--sans);letter-spacing:-.01em;color:var(--ink)}
+#cue ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:14px}
+#cue li{font:400 22px/1.4 var(--sans);color:#c9ccd3;padding-left:18px;position:relative}
+#cue li::before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--dim)}
+#cue li b{color:var(--ink);font-weight:600}
+#hint{position:absolute;left:48px;bottom:18px;font:400 14px var(--sans);color:var(--dim)}
+#navR{position:absolute;right:48px;bottom:14px;display:flex;gap:8px}
+#navR button{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;width:46px;height:36px;font:600 18px var(--sans);cursor:pointer}
+#navR button:hover{border-color:var(--mut)}
+#notes{position:fixed;left:0;right:0;bottom:0;max-height:42vh;overflow:auto;background:#10131a;border-top:1px solid var(--line);padding:16px max(4vw,16px) 22px;font:17px/1.6 var(--sans);color:#d5d8de;transform:translateY(100%);transition:transform .25s;z-index:20}
+#notes.open{transform:none}
+#notes h3{margin:0 0 6px;font:600 14px var(--sans);color:var(--k)}
+#notes p{margin:0 0 8px;max-width:1100px}
+#menu{position:fixed;inset:0;background:rgba(5,6,8,.88);display:none;align-items:center;justify-content:center;z-index:30}
+#menu.open{display:flex}
+#menu div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px 26px;min-width:min(520px,92vw)}
+#menu h3{margin:0 0 12px;font:600 18px var(--sans)}
+#menu button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;color:var(--ink);font:400 18px var(--sans);padding:10px 12px;cursor:pointer}
+#menu button:hover,#menu button:focus-visible{background:var(--panel2);outline:none}
+#menu button span{color:var(--dim);display:inline-block;width:28px}
+.scene{position:absolute;inset:0}
+.fadein{animation:fi .4s ease both}
+@keyframes fi{from{opacity:0}to{opacity:1}}
+.rv{transition:opacity .5s ease,transform .5s ease}
+.rv.off{opacity:0;transform:translateY(10px);pointer-events:none}
+.rv.gone{opacity:0;pointer-events:none}
+.ab{position:absolute}
+.serif{font-family:var(--serif)}
+.big{font:400 44px/1.25 var(--serif)}
+.mid{font:400 32px/1.3 var(--serif)}
+.sm{font:400 26px/1.38 var(--serif)}
+.lab{font:500 19.5px/1.35 var(--sans);color:var(--mut)}
+.mut{color:var(--mut)}.q{color:var(--q)}.k{color:var(--k)}.v{color:var(--v)}.warn{color:var(--warn)}
+.tok{display:inline-block;font:400 30px/1 var(--serif);padding:9px 12px 11px;border:1.5px solid #4a5160;border-radius:6px;color:var(--ink);background:#12151b;transition:all .4s}
+.tok.q{border-color:var(--q);color:var(--q);background:rgba(92,200,230,.08)}
+.tok.k{border-color:var(--k);color:var(--k);background:rgba(242,200,91,.08)}
+.tok.v{border-color:var(--v);color:var(--v);background:rgba(139,200,106,.08)}
+.tok.w{border-color:var(--warn);color:var(--warn)}
+.tok.blank{min-width:120px;border-style:dashed;color:var(--q);border-color:var(--q);text-align:center}
+.toks{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.vec{display:inline-flex;flex-direction:column;align-items:flex-end;padding:6px 10px;font:400 20px/1.22 var(--serif);font-variant-numeric:tabular-nums;color:var(--ink);background:linear-gradient(currentColor,currentColor) 0 0/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 100% 0/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/9px 2px no-repeat;border-left:2px solid;border-right:2px solid;transition:color .4s}
+.vec span{display:block;color:var(--ink);transition:all .4s;padding:0 2px;border-radius:3px}
+.vec span.dots{align-self:center;line-height:.9}
+.vec.q{color:var(--q)}.vec.k{color:var(--k)}.vec.v{color:var(--v)}.vec.w{color:var(--warn)}.vec.g{color:#5a606c}
+.vec span.hl{background:rgba(236,235,231,.16)}
+.vec.q span.hl{background:rgba(92,200,230,.22)}.vec.k span.hl{background:rgba(242,200,91,.22)}.vec.v span.hl{background:rgba(139,200,106,.22)}
+.mat{display:inline-grid;gap:4px 12px;padding:8px 12px;font:400 17px/1.2 var(--serif);font-variant-numeric:tabular-nums;border-left:2px solid;border-right:2px solid;background:linear-gradient(currentColor,currentColor) 0 0/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 0 100%/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 100% 0/9px 2px no-repeat,linear-gradient(currentColor,currentColor) 100% 100%/9px 2px no-repeat;color:var(--mut)}
+.mat span{text-align:right;color:#c8cbd2}
+.mat span.p{color:#7fb7d6}.mat span.n{color:#e0937c}
+.mat span.dots{text-align:center;color:var(--mut)}
+.mat span.hl{border-radius:3px;color:var(--ink)}.mat span.hl.k{background:rgba(242,200,91,.24)}.mat span.hl.v{background:rgba(139,200,106,.26)}
+.pc{display:flex;flex-direction:column;align-items:center;flex:none}.pc .lab{margin-bottom:4px;white-space:nowrap;font-size:17px;min-height:22px}
+#ptoy .mid,#ptoy .prw>.mut{white-space:nowrap;padding-top:26px}#ptoy .pin{font-size:18px}#ptoy .vec{font-size:19px}
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:170px 1fr 84px;align-items:center;gap:14px;font:400 26px/1.1 var(--serif)}
+.bar .nm{text-align:right;white-space:nowrap}
+.bar .tr{height:26px;position:relative}
+.bar .fl{position:absolute;left:0;top:0;bottom:0;background:var(--ink);border-radius:3px;transition:width .6s ease;min-width:2px}
+.bar .pc{font:500 21px var(--sans);color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar.top .fl{background:var(--q)}
+.bar.top .nm{color:var(--q)}
+.grid{display:grid;gap:3px;font:400 17px var(--serif)}
+.grid .h{color:var(--k);text-align:center;align-self:end;padding-bottom:4px;white-space:nowrap;font-size:17px}
+.grid .r{color:var(--q);text-align:right;align-self:center;padding-right:10px;white-space:nowrap}
+.grid .c{position:relative;background:#12151b;border-radius:4px;display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums;color:var(--ink);transition:background .5s}
+.grid .c i{display:block;border-radius:50%;background:var(--ink);transition:all .5s}
+.grid .c.m{background:#2a1714;color:var(--warn)}
+.grid .c.sel{outline:2px solid var(--q);outline-offset:-1px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.eq{font:400 30px/1.4 var(--serif);white-space:nowrap}
+.btn{background:var(--panel2);border:1px solid var(--line);color:var(--ink);border-radius:8px;font:500 18px var(--sans);padding:8px 16px;cursor:pointer}
+.btn:hover{border-color:var(--mut)}
+.btn.on{border-color:var(--q);color:var(--q)}
+input[type=range]{accent-color:var(--q);width:100%;height:28px}
+svg text{font-family:var(--serif)}
+.tag{font:500 16px var(--sans);color:var(--mut)}
+.quiz{position:absolute;left:40px;right:40px;top:40px}
+.quiz .qq{font:400 36px/1.3 var(--serif);margin-bottom:34px}
+.quiz .opts{display:flex;flex-direction:column;gap:14px}
+.quiz .opt{display:flex;gap:18px;align-items:baseline;font:400 28px/1.35 var(--serif);padding:14px 20px;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);transition:all .45s}
+.quiz .opt b{font:600 22px var(--sans);color:var(--dim);width:26px;flex:none}
+.quiz .opt.right.shown{border-color:var(--v);background:rgba(139,200,106,.1)}
+.quiz .opt.right.shown b{color:var(--v)}
+.quiz .opt.wrong.shown{opacity:.45}
+.quiz .why{margin-top:26px;font:400 24px/1.45 var(--sans);color:#c9ccd3}
+.recap{position:absolute;left:40px;right:40px;top:30px;display:flex;flex-direction:column;gap:16px}
+.recap .it{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:baseline;font:400 27px/1.35 var(--serif)}
+.recap .it span{font:600 22px var(--sans);color:var(--k)}
+
+.still .rv,.still .bar .fl,.still .grid .c,.still .grid .c i,.still .vec span,.still .tok,.still [style*="transition"]{transition:none!important}
+.quiz .opt{cursor:pointer}
+.dimmed{opacity:.3}
+.pin{display:inline-block;font:500 18px/1.3 var(--sans);color:#c3c7cf;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;white-space:nowrap}
+.pin.k{color:var(--k);border-color:rgba(242,200,91,.45)}.pin.warn{color:var(--warn);border-color:rgba(232,131,107,.45)}.pin.v{color:var(--v);border-color:rgba(139,200,106,.45)}.pin.q{color:var(--q);border-color:rgba(92,200,230,.45)}
+.bub{position:relative;background:#f1f0ec;color:#14171c;font:500 21px/1.3 var(--sans);padding:10px 16px;border-radius:16px;max-width:460px}
+.bub.l::before{content:"";position:absolute;left:-10px;top:50%;margin-top:-8px;border:8px solid transparent;border-right:10px solid #f1f0ec;border-left:0}
+.bub.sm2{font-size:15px;padding:4px 10px;border-radius:10px}
+.bub.sm2::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top:7px solid #f1f0ec;border-bottom:0}
+.bub .q{color:#1b8fb0}.bub .k{color:#a87a07}
+body.idle,body.idle *{cursor:none!important}
+@media (prefers-reduced-motion:reduce){.rv,.bar .fl,.grid .c,.grid .c i,.vec span,.tok{transition:none}.fadein{animation:none}}
+</style>
+</head>
+<body>
+<div id="wrap"><div id="frame">
+<div id="top"><div id="chap"></div><div id="prog"><i></i></div><div id="count"></div><button id="menuBtn" type="button">Chapters</button><button id="notesBtn" type="button">Notes</button></div>
+<div id="stage"></div>
+<div id="cue"><h2 id="cueT"></h2><ul id="cueL"></ul></div>
+<div id="hint">→ or Space: next (first finishes a running animation) · ← back · N notes · M chapters · F full screen</div>
+<div id="navR"><button id="prevBtn" type="button" aria-label="Previous step">←</button><button id="nextBtn" type="button" aria-label="Next step">→</button></div>
+</div></div>
+<div id="notes" aria-live="polite"><h3 id="notesH">Speaker notes</h3><div id="notesB"></div></div>
+<div id="menu" role="dialog" aria-label="Chapters"><div><h3>Chapters</h3><nav id="menuL"></nav></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const frame=$('#frame'),stage=$('#stage');
+let scale=1;
+function fit(){const W=innerWidth,H=innerHeight;scale=Math.min(W/1600,H/900);frame.style.transform=`translate(${(W-1600*scale)/2}px,${(H-900*scale)/2}px) scale(${scale})`}
+
+function rng(seed){let a=seed>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0,v=0;while(!u)u=r();while(!v)v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function randVec(seed,n,s=1,mu=0){const r=rng(seed);return Array.from({length:n},()=>mu+s*gauss(r))}
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0);
+const add=(a,b)=>a.map((x,i)=>x+b[i]);
+const mul=(a,c)=>a.map(x=>x*c);
+function softmax(xs,T=1){const m=Math.max(...xs.filter(x=>x>-1e9));const e=xs.map(x=>x<=-1e9?0:Math.exp((x-m)/T));const s=e.reduce((a,b)=>a+b,0);return e.map(x=>x/s)}
+const fmt=(x,d=1)=>{const r=+x.toFixed(d);return r===0?(x===0?'0':'+'+(0).toFixed(d)):(r<0?'−':'+')+Math.abs(r).toFixed(d)};
+const fmtu=(x,d=1)=>{const r=+x.toFixed(d);return(r<0?'−':'')+Math.abs(r).toFixed(d)};
+const pct=p=>p>=.995?'≈100%':p<.005?(p<=0?'0%':'≈0%'):Math.round(p*100)+'%';
+const comma=n=>Math.round(n).toLocaleString('en-US');
+
+function vec(vals,o={}){const show=o.show??7;const hl=new Set(o.hl||[]);let h='';const n=vals.length;const k=Math.min(show,n);for(let i=0;i<k;i++)h+=`<span class="${hl.has(i)?'hl':''}" data-i="${i}">${fmt(vals[i],o.d??1)}</span>`;if(n>k+1&&o.tail!==false){h+=`<span class="dots">⋮</span><span data-i="${n-1}" class="${hl.has(n-1)?'hl':''}">${fmt(vals[n-1],o.d??1)}</span>`}else if(n>k){h+=`<span class="dots">⋮</span>`}return`<div class="vec ${o.cls||''}" ${o.id?`id="${o.id}"`:''} ${o.attr||''}>${h}</div>`}
+function mat(seed,o={}){const r=rng(seed);const R=o.rows??6,C=o.cols??7;const sc=o.s??3;let cells='';const cc=C+2;for(let i=0;i<R+2;i++){for(let j=0;j<cc;j++){if(i===R){cells+=`<span class="dots">${j===C?'⋱':'⋮'}</span>`;continue}if(j===C){cells+=`<span class="dots">⋯</span>`;continue}const x=sc*gauss(r);cells+=`<span class="${x>=0?'p':'n'}">${fmt(x)}</span>`}}return`<div class="mat ${o.cls||''}" style="grid-template-columns:repeat(${cc},auto);${o.style||''}">${cells}</div>`}
+function toks(list,o={}){return`<div class="toks" ${o.style?`style="${o.style}"`:''}>${list.map((t,i)=>{const c=typeof t==='string'?{w:t}:t;return`<span class="tok ${c.c||''}" data-t="${i}" ${c.a||''}>${c.w}</span>`}).join('')}</div>`}
+function bars(items,o={}){const mx=o.max??Math.max(...items.map(x=>x.p));return`<div class="bars">${items.map((x,i)=>`<div class="bar ${x.top?'top':''}" data-b="${i}" ${x.a||''}><span class="nm">${x.w}</span><span class="tr"><span class="fl" style="width:${Math.max(.3,100*x.p/mx)}%"></span></span><span class="pc">${x.lab??pct(x.p)}</span></div>`).join('')}</div>`}
+function setBars(el,ps,o={}){const mx=o.max??Math.max(...ps);el.querySelectorAll('.bar').forEach((b,i)=>{b.querySelector('.fl').style.width=Math.max(.3,100*ps[i]/mx)+'%';b.querySelector('.pc').textContent=o.lab?o.lab(ps[i],i):pct(ps[i])})}
+function grid(rows,cols,cell,o={}){const cw=o.cw??86,ch=o.ch??44,lw=o.lw??130;let h=`<div class="grid" style="grid-template-columns:${lw}px repeat(${cols.length},${cw}px);grid-auto-rows:${ch}px;${o.style||''}"><div style="height:${o.hh??30}px"></div>`;cols.forEach(c=>h+=`<div class="h" style="height:${o.hh??30}px">${c}</div>`);rows.forEach((r,i)=>{h+=`<div class="r">${r}</div>`;cols.forEach((c,j)=>{h+=cell(i,j)})});return h+'</div>'}
+
+function pos(el,root){const a=el.getBoundingClientRect(),b=root.getBoundingClientRect();return{x:(a.left-b.left)/scale,y:(a.top-b.top)/scale,w:a.width/scale,h:a.height/scale}}
+function arcs(root,svgId,pairs){const svg=root.querySelector('#'+svgId);if(!svg)return;let h=`<defs>${['ink','q','k','v','warn','mut'].map(c=>`<marker id="${svgId}-${c}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--${c==='ink'?'ink':c})"/></marker>`).join('')}</defs>`;pairs.forEach(p=>{const A=pos(p.a,root),B=pos(p.b,root);const x1=A.x+A.w/2,x2=B.x+B.w/2,y1=(p.below?A.y+A.h+4:A.y-4),y2=(p.below?B.y+B.h+4:B.y-4);const lift=p.lift??Math.min(220,30+Math.abs(x2-x1)*.35);const cy=p.below?Math.max(y1,y2)+lift:Math.min(y1,y2)-lift;const col=p.c||'ink';h+=`<path d="M${x1} ${y1} Q ${(x1+x2)/2} ${cy} ${x2} ${y2}" fill="none" stroke="var(--${col})" stroke-width="${p.w??3}" opacity="${p.o??1}" ${p.dash?'stroke-dasharray="8 7"':''} ${p.head===false?'':`marker-end="url(#${svgId}-${col})"`} class="${p.cls||''}" ${p.attr||''}/>`;if(p.label){h+=`<text x="${(x1+x2)/2}" y="${p.below?cy-6:cy+22}" text-anchor="middle" fill="var(--${p.lc||col})" font-size="20">${p.label}</text>`}});svg.innerHTML=h}
+
+function space3d(svg,o){const st={yaw:o.yaw??-.6,pitch:o.pitch??.32,auto:o.auto!==false,items:o.items,show:new Set(o.show||o.items.map(i=>i.id)),t0:performance.now(),drag:null};const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),S=o.scale??150,cx=W/2+(o.dx??0),cy=H/2+(o.dy??40);function P(v){const[x,y,z]=v;const cyw=Math.cos(st.yaw),syw=Math.sin(st.yaw);let X=x*cyw-z*syw,Z=x*syw+z*cyw;const cp=Math.cos(st.pitch),sp=Math.sin(st.pitch);let Y=y*cp-Z*sp;Z=y*sp+Z*cp;const f=4/(4+Z*.35);return[cx+X*S*f,cy-Y*S*f]}
+function arrow(a,b,col,w,op,dash){const[x1,y1]=P(a),[x2,y2]=P(b);const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy)||1;const ux=dx/L,uy=dy/L,hs=Math.min(16,L*.4);const bx=x2-ux*hs,by=y2-uy*hs;return`<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="${w}" opacity="${op}" stroke-linecap="round" ${dash?'stroke-dasharray="7 6"':''}/><polygon points="${x2},${y2} ${bx-uy*hs*.45},${by+ux*hs*.45} ${bx+uy*hs*.45},${by-ux*hs*.45}" fill="${col}" opacity="${op}"/>`}
+function draw(){let h='';const g=o.grid??1.6;for(let i=-4;i<=4;i++){const t=i*g/4;const a=P([-g,0,t]),b=P([g,0,t]),c=P([t,0,-g]),d=P([t,0,g]);h+=`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#262b34" stroke-width="1"/><line x1="${c[0]}" y1="${c[1]}" x2="${d[0]}" y2="${d[1]}" stroke="#262b34" stroke-width="1"/>`}[[[-g,0,0],[g,0,0]],[[0,-g*.6,0],[0,g,0]],[[0,0,-g],[0,0,g]]].forEach(([a,b])=>{const p=P(a),q=P(b);h+=`<line x1="${p[0]}" y1="${p[1]}" x2="${q[0]}" y2="${q[1]}" stroke="#8a909b" stroke-width="1.5"/>`});
+st.items.forEach(it=>{if(!st.show.has(it.id))return;const from=it.from||[0,0,0];h+=arrow(from,it.v,it.col||'var(--ink)',it.w??3,it.op??1,it.dash);if(it.label){const[x,y]=P(it.v);h+=`<text x="${x+(it.lx??10)}" y="${y+(it.ly??-8)}" fill="${it.lcol||it.col||'var(--ink)'}" font-size="${it.fs??24}" opacity="${it.op??1}" paint-order="stroke" stroke="var(--bg)" stroke-width="5">${it.label}</text>`}});svg.innerHTML=h}
+let raf;function loop(t){if(!svg.isConnected){cancelAnimationFrame(raf);return}if(st.auto&&!st.drag&&!matchMedia('(prefers-reduced-motion: reduce)').matches){st.yaw=(o.yaw??-.6)+.35*Math.sin((t-st.t0)/4200)}draw();raf=requestAnimationFrame(loop)}raf=requestAnimationFrame(loop);
+svg.addEventListener('pointerdown',e=>{st.drag={x:e.clientX,y:e.clientY,yaw:st.yaw,pitch:st.pitch};st.auto=false;svg.setPointerCapture(e.pointerId)});svg.addEventListener('pointermove',e=>{if(!st.drag)return;st.yaw=st.drag.yaw+(e.clientX-st.drag.x)/(220*scale);st.pitch=Math.max(-.2,Math.min(1.2,st.drag.pitch+(e.clientY-st.drag.y)/(260*scale)))});svg.addEventListener('pointerup',()=>{st.drag=null});svg.style.cursor='grab';svg.style.touchAction='none';
+return{set(ids){st.show=new Set(ids)},item(id){return st.items.find(i=>i.id===id)},st}}
+
+const SC={};
+let STEPS=[],CH=[];
+let idx=0,curKey=null,root=null;
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE='cubic-bezier(.4,0,.2,1)';
+const A={on:false,anims:[],tw:[],raf:0,
+opt(o){return{duration:o.dur??700,delay:o.delay??0,easing:o.ease??EASE,fill:o.fill??'backwards'}},
+from(el,kf,o={}){if(!this.on||!el)return null;try{const a=el.animate([Object.assign({},kf,{offset:0})],this.opt(o));this.anims.push(a);return a}catch(e){return null}},
+each(els,kf,o={},step=80){[...els].forEach((e,k)=>this.from(e,kf,Object.assign({},o,{delay:(o.delay??0)+k*step})))},
+flash(el,col='rgba(236,235,231,.42)',o={}){return this.from(el,{backgroundColor:col},Object.assign({dur:650,fill:'none'},o))},
+rect(el){if(!el)return null;if(Array.isArray(el)){const rs=el.map(e=>e.getBoundingClientRect());const l=Math.min(...rs.map(q=>q.left)),t=Math.min(...rs.map(q=>q.top)),r=Math.max(...rs.map(q=>q.right)),b=Math.max(...rs.map(q=>q.bottom));return{left:l,top:t,width:r-l,height:b-t}}return el.getBoundingClientRect()},
+fly(el,src,o={}){if(!this.on||!el||!src)return null;const s=src.left!=null&&!src.nodeType?src:this.rect(src);const t=el.getBoundingClientRect();if(!t.width||!s.width)return null;const dx=(s.left-t.left)/scale,dy=(s.top-t.top)/scale;const sx=o.keepSize?1:s.width/t.width,sy=o.keepSize?1:s.height/t.height;el.style.transformOrigin='0 0';return this.from(el,Object.assign({transform:`translate(${dx}px,${dy}px) scale(${sx},${sy})`},o.kf||{}),Object.assign({dur:800},o))},
+tween(fn,o={}){if(!this.on){fn(1);return}const t={fn,t0:performance.now()+(o.delay??0),dur:o.dur??700,ease:o.linear?(x=>x):(x=>x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2)};fn(0);this.tw.push(t);if(!this.raf)this.raf=requestAnimationFrame(()=>this.loop())},
+loop(){const now=performance.now();this.tw=this.tw.filter(t=>{const p=Math.max(0,Math.min(1,(now-t.t0)/t.dur));if(now>=t.t0)t.fn(t.ease(p));return p<1});this.raf=this.tw.length?requestAnimationFrame(()=>this.loop()):0},
+count(el,a,b,f,o={}){if(!el)return;this.tween(t=>{el.textContent=f(a+(b-a)*t)},o)},
+vcount(v,from,to,o={},f){if(!v)return;v.querySelectorAll('span[data-i]').forEach(sp=>{const i=+sp.dataset.i;this.count(sp,from[i],to[i],f||(x=>fmt(x,o.d??1)),o)})},
+draw(paths,o={}){if(!this.on)return;[...paths].forEach((p,k)=>{let L=0;try{L=p.getTotalLength()}catch(e){}if(!L)return;const d=(o.delay??0)+k*(o.step??90);if(p.getAttribute('stroke-dasharray')){this.from(p,{opacity:0},{delay:d,dur:500});return}const m=p.getAttribute('marker-end');if(m){p.removeAttribute('marker-end');this.tween(t=>{if(t>=1)p.setAttribute('marker-end',m)},{delay:d,dur:o.dur??750})}p.style.strokeDasharray=L+' '+L;this.from(p,{strokeDashoffset:L},{delay:d,dur:o.dur??750});if(o.width)this.from(p,{strokeWidth:'1px'},{delay:d,dur:(o.dur??750)+400})})},
+busy(){return this.tw.length>0||this.anims.some(a=>a.playState==='running'||a.pending)},
+finish(){const a=this.anims;this.anims=[];a.forEach(x=>{try{x.finish()}catch(e){try{x.cancel()}catch(e2){}}});const t=this.tw;this.tw=[];t.forEach(x=>x.fn(1))}};
+const lerp=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+function reveal(r,s){let k=0;r.querySelectorAll('[data-in]').forEach(e=>{const a=+e.dataset.in,b=e.dataset.out!=null?+e.dataset.out:1e9;const was=e.classList.contains('rv')&&!e.classList.contains('off');e.classList.add('rv');const on=s>=a&&s<b;e.classList.toggle('off',!on);e.style.transitionDelay=(A.on&&on&&!was&&!e.closest('[data-in].off'))?(Math.min(k++,5)*90)+'ms':'0ms'});r.querySelectorAll('[data-out]:not([data-in])').forEach(e=>{e.classList.add('rv');e.classList.toggle('gone',s>=+e.dataset.out)});r.querySelectorAll('[data-on]').forEach(e=>{e.classList.toggle(e.dataset.cls||'shown',s>=+e.dataset.on)})}
+function balance(r){if(!r||r.dataset.nobal)return;r.style.top='0px';r.style.bottom='0px';const b=r.getBoundingClientRect();let t=1e9,bt=-1e9;[...r.children].forEach(e=>{if(e.tagName.toLowerCase()==='svg'&&e.style.pointerEvents==='none')return;if(e.tagName.toLowerCase()==='style')return;const q=e.getBoundingClientRect();if(!q.height)return;t=Math.min(t,q.top);bt=Math.max(bt,q.bottom)});if(t>bt)return;const top=(t-b.top)/scale,h=(bt-t)/scale;const sh=Math.round(Math.max(0,Math.min(150,(780-h)*.42-top)));r.style.top=sh+'px';r.style.bottom=-sh+'px'}
+function go(i,how){i=Math.max(0,Math.min(STEPS.length-1,i));A.finish();A.on=how==='next'&&i===idx+1&&!!root&&!RM;const st=STEPS[i];const base=st.scene.split(':')[0];const fresh=!root||st.scene!==curKey;const prev=fresh?-1:STEPS[idx].sub;
+if(fresh){stage.innerHTML='';root=document.createElement('div');root.className='scene'+(A.on?' fadein':'');stage.appendChild(root);curKey=st.scene;SC[base].mount(root,st);balance(root);const rr=root;if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(()=>{if(rr===root){balance(rr);const s2=STEPS[idx];if(SC[base].update)SC[base].update(rr,s2.sub,s2,{anim:false,prev:s2.sub,fresh:false})}})}
+if(!A.on)root.classList.add('still');idx=i;reveal(root,st.sub);if(SC[base].update)SC[base].update(root,st.sub,st,{anim:A.on,prev,fresh});ui(st);if(!A.on){const rr=root;requestAnimationFrame(()=>requestAnimationFrame(()=>rr.classList.remove('still')))}try{history.replaceState(null,'','#s'+(i+1))}catch(e){}}
+function next(){if(A.busy()){A.finish();return}go(idx+1,'next')}
+function ui(st){const ch=CH[st.ch];$('#chap').textContent=`${st.ch} · ${ch}`;$('#prog i').style.width=(100*idx/(STEPS.length-1))+'%';$('#count').textContent=`${idx+1} / ${STEPS.length}`;$('#cueT').textContent=st.t;$('#cueL').innerHTML=(st.c||[]).map(x=>`<li>${x.replace(/_\(([^)]+)\)|_([A-Za-z0-9↑↓]+)/g,(m,a,b)=>`<sub>${a||b}</sub>`)}</li>`).join('');const at=st.at!=null?` · plan ≈ ${Math.floor(st.at/60)}:${String(Math.round(st.at%60)).padStart(2,'0')} into the lecture`:'';$('#notesH').textContent=`Speaker notes · step ${idx+1}${at}`;$('#notesB').innerHTML=(st.n||'').split('\n').map(p=>`<p>${p}</p>`).join('')}
+function buildMenu(){const first={};STEPS.forEach((s,i)=>{if(!(s.ch in first))first[s.ch]=i});$('#menuL').innerHTML=CH.map((c,i)=>`<button type="button" data-go="${first[i]}"><span>${i}</span>${c}</button>`).join('');$('#menuL').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(+b.dataset.go);$('#menu').classList.remove('open')}});
+Object.entries(first).forEach(([c,i])=>{if(+c===0)return;const t=document.createElement('b');t.style.left=(100*i/(STEPS.length-1))+'%';$('#prog').appendChild(t)})}
+function toggleNotes(){$('#notes').classList.toggle('open')}
+function toggleMenu(){$('#menu').classList.toggle('open');if($('#menu').classList.contains('open'))$('#menuL button')?.focus()}
+function fullscreen(){try{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});else document.exitFullscreen?.()}catch(e){}}
+function start(){fit();addEventListener('resize',()=>{fit();if(root){const st=STEPS[idx];const base=st.scene.split(':')[0];A.finish();if(SC[base].update)SC[base].update(root,st.sub,st,{anim:false,prev:st.sub,fresh:false})}});buildMenu();
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const k=e.key;if(['ArrowRight',' ','PageDown','Enter'].includes(k)){e.preventDefault();next()}else if(['ArrowLeft','PageUp','Backspace'].includes(k)){e.preventDefault();go(idx-1)}else if(k==='n'||k==='N')toggleNotes();else if(k==='m'||k==='M')toggleMenu();else if(k==='f'||k==='F')fullscreen();else if(k==='Escape')$('#menu').classList.remove('open');else if(k==='Home')go(0);else if(k==='End')go(STEPS.length-1)});
+$('#nextBtn').onclick=next;$('#prevBtn').onclick=()=>go(idx-1);$('#notesBtn').onclick=toggleNotes;$('#menuBtn').onclick=toggleMenu;$('#menu').addEventListener('click',e=>{if(e.target.id==='menu')toggleMenu()});
+let idleT;const wake=()=>{document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>document.body.classList.add('idle'),2500)};addEventListener('mousemove',wake);addEventListener('pointerdown',wake);wake();
+stage.addEventListener('click',e=>{const o=e.target.closest('.opt');if(o&&STEPS[idx].scene.startsWith('quiz')&&STEPS[idx].sub===0)next()});
+const m=/^#s(\d+)$/.exec(location.hash);go(m?+m[1]-1:0);addEventListener('hashchange',()=>{const m=/^#s(\d+)$/.exec(location.hash);if(m&&+m[1]-1!==idx)go(+m[1]-1)})}
+
+const M=(()=>{
+const T=['a','fluffy','blue','creature','roamed','the','verdant','forest'];
+const DK=64;
+const uAdj=(()=>{const v=randVec(11,DK);const n=Math.hypot(...v);return v.map(x=>x/n)})();
+const uSelf=(i)=>{const v=randVec(200+i,DK);const n=Math.hypot(...v);return v.map(x=>x/n)};
+const isAdj=[0,1,1,0,0,0,1,0],isNoun=[0,0,0,1,0,0,0,1];
+const K=T.map((w,i)=>{let k=randVec(30+i,DK,.32);if(isAdj[i])k=add(k,mul(uAdj,i===1?4.85:4.2));k=add(k,mul(uSelf(i),2.2));return k});
+const Q=T.map((w,i)=>{let q=randVec(60+i,DK,.32);if(isNoun[i])q=add(q,mul(uAdj,6));else q=add(q,mul(uSelf(i),9));return q});
+const raw=Q.map(q=>K.map(k=>dot(q,k)));
+const scaled=raw.map(r=>r.map(x=>x/8));
+const W=scaled.map(r=>softmax(r));
+const masked=scaled.map((r,i)=>r.map((x,j)=>j>i?-1e12:x));
+const WM=masked.map(r=>softmax(r));
+const E=T.map((w,i)=>randVec(400+i,9,1.4));
+const V=T.map((w,i)=>randVec(500+i,9,.9));
+V[1]=[2.1,-0.4,1.6,0.3,-1.2,0.8,0.2,-0.6,1.1];
+V[2]=[-0.3,1.9,0.5,-1.4,0.6,1.7,-0.8,0.4,0.9];
+const ci=3;
+const delta=V[0].map((_,d)=>WM[ci].reduce((s,w,j)=>s+w*V[j][d],0));
+const Eafter=add(E[ci],delta);
+const nextWords=[['Astana',8.6],['Nur-Sultan',7.1],['Almaty',6.6],['located',4.9],['a',4.4],['the',4.3],['officially',3.9],['home',3.4]];
+const otherMass=Math.exp(4.0);
+const L=nextWords.map(x=>x[1]);
+const eL=L.map(x=>Math.exp(x));
+const tot=eL.reduce((a,b)=>a+b,0)+otherMass;
+const P=eL.map(x=>x/tot);
+return{T,DK,Q,K,raw,scaled,W,masked,WM,E,V,delta,Eafter,ci,nextWords,L,eL,tot,P,otherMass}})();
+
+function later(f){const run=()=>requestAnimationFrame(()=>requestAnimationFrame(f));run();if(document.fonts&&document.fonts.status!=='loaded')document.fonts.ready.then(run)}
+function growBars(el,o={}){if(!A.on||!el)return;el.querySelectorAll('.bar').forEach((b,k)=>{const d=(o.delay??0)+k*(o.step??70);A.from(b.querySelector('.fl'),{width:'0%'},{delay:d,dur:o.dur??650});A.from(b.querySelector('.pc'),{opacity:0},{delay:d+250,dur:350})})}
+function sweep(m,out,o={}){if(!A.on||!m)return;const cols=getComputedStyle(m).gridTemplateColumns.split(' ').length;const sp=[...m.children];const rows=Math.ceil(sp.length/cols);const outs=out?[...out.children]:[];const d0=o.delay??0,st=o.step??140;for(let i=0;i<rows;i++){sp.slice(i*cols,(i+1)*cols).forEach(c=>A.flash(c,o.col||'rgba(92,200,230,.42)',{delay:d0+i*st,dur:460}));if(outs[i])A.from(outs[i],{opacity:0,transform:'translateX(-16px)'},{delay:d0+i*st+120,dur:340})}}
+function dotAnim(va,vb,terms,tot,total,o={}){if(!A.on)return;const d0=o.delay??0;for(let k=0;k<3;k++){[va,vb].forEach(v=>A.flash(v.querySelector(`span[data-i="${k}"]`),'rgba(236,235,231,.55)',{delay:d0+k*520,dur:700}));A.from(terms[k],{opacity:0,transform:'translateY(8px)'},{delay:d0+k*520+260,dur:380})}if(terms[3])A.from(terms[3],{opacity:0},{delay:d0+1560,dur:400});A.count(tot,0,total,x=>'= '+fmtu(x,2),{delay:d0+1700,dur:1000})}
+function drawArcs(r,id,o={}){const svg=r.querySelector('#'+id);if(svg)A.draw(svg.querySelectorAll('path'),Object.assign({width:true},o))}
+function arrowSvg(x1,y1,x2,y2,col='var(--mut)',w=3){const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L,hs=14,bx=x2-ux*hs,by=y2-uy*hs;return`<line x1="${x1}" y1="${y1}" x2="${bx}" y2="${by}" stroke="${col}" stroke-width="${w}" stroke-linecap="round"/><polygon points="${x2},${y2} ${bx-uy*7},${by+ux*7} ${bx+uy*7},${by-ux*7}" fill="${col}"/>`}
+function stackBox(label,o={}){const n=o.n??7,w=o.w??300,h=o.h??190;let s='';for(let i=n-1;i>=0;i--)s+=`<div style="position:absolute;left:${i*7}px;top:${-i*7}px;width:${w}px;height:${h}px;background:${i?'#1b1f27':'#232833'};border:1px solid ${i?'#2f3541':'#4a5160'};border-radius:6px"></div>`;return`<div style="position:relative;width:${w+n*7}px;height:${h}px;margin-top:${n*7}px">${s}<div style="position:absolute;left:0;top:0;width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;font:400 38px var(--serif);color:var(--ink)">${label}</div></div>`}
+
+SC.quiz={mount(r,st){const q=st.q;r.innerHTML=`<div class="quiz"><div style="position:absolute;right:0;top:-10px">${creature({size:92,look:[-2.5,1],id:'qcr'})}</div><p class="qq" style="padding-right:140px">${q.q}</p><div class="opts">${q.o.map((o,i)=>`<div class="opt ${i===q.a?'right':'wrong'}" data-on="1"><b>${'ABCD'[i]}</b><span>${o}</span></div>`).join('')}</div><p class="why" data-in="1">${q.why}</p></div>`},
+update(r,s,st,c){const cr=r.querySelector('#qcr');crMood(cr,s>=1);crSet(cr,s>=1?1:0,s>=1?'#5cc8e6':'#7d8491');if(!c||!c.anim)return;if(s===1)crMorph(cr,0,1,'#7d8491','#5cc8e6',{dur:700});if(s===0&&c.fresh){A.from(r.querySelector('.qq'),{opacity:0,transform:'translateY(10px)'},{dur:500});A.each(r.querySelectorAll('.opt'),{opacity:0,transform:'translateY(14px)'},{delay:250,dur:450},90)}if(s===1)A.from(r.querySelector('.opt.right'),{transform:'scale(1.035)'},{dur:600,ease:'cubic-bezier(.3,1.6,.5,1)'})}};
+SC.recap={mount(r,st){r.innerHTML=`<div class="recap">${st.items.map((x,i)=>`<div class="it"><span>${i+1}</span><div>${x}</div></div>`).join('')}</div>`},update(r,s,st,c){if(c&&c.anim&&c.fresh)A.each(r.querySelectorAll('.it'),{opacity:0,transform:'translateY(14px)'},{delay:200,dur:500},260)}};
+
+SC.hook={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:110px;width:1110px;display:flex;flex-direction:column;gap:44px">
+<p class="big" id="h1">The animal didn’t cross the street because <span class="q">it</span> was too <span data-on="1" data-cls="k">tired</span>.</p>
+<p class="big" id="h2" data-in="1">The animal didn’t cross the street because <span class="q">it</span> was too <span data-on="1" data-cls="k">wide</span>.</p>
+<div data-in="1" style="display:flex;gap:16px;align-items:center">${creature({size:80})}<div class="bub l">What does “it” refer to? How would a model know?</div></div></div>`},
+update(r,s,st,c){if(c&&c.anim&&s===1&&c.prev===0){const h2=r.querySelector('#h2');h2.style.transitionDelay='0ms';A.fly(h2,r.querySelector('#h1'),{keepSize:true,dur:700,kf:{opacity:.2}});const w=h2.querySelector('[data-cls]');A.from(w,{opacity:0},{delay:650,dur:500})}}};
+
+SC.predict={mount(r){const items=M.nextWords.map((x,i)=>({w:x[0],p:M.P[i],a:i===0?'data-on="3" data-cls="top"':''}));items.push({w:'… 50,249 others',p:M.otherMass/M.tot});r.innerHTML=`
+<div class="ab big" style="left:0;top:0">The capital of Kazakhstan is <span class="tok blank">&nbsp;</span></div>
+<div class="ab" data-in="1" style="left:10px;top:250px">${stackBox('Transformer')}</div>
+<svg class="ab" data-in="1" width="1120" height="780" style="left:0;top:0;pointer-events:none">${arrowSvg(160,110,160,225)}${arrowSvg(370,360,470,360)}</svg>
+<div class="ab" id="pb" data-in="2" style="left:480px;top:150px;width:640px">${bars(items,{max:M.P[0]})}</div>
+<p class="ab lab" data-in="2" style="left:480px;top:480px;width:640px">One probability for every token in the vocabulary (50,257 for GPT-3). Numbers are illustrative.</p>`},
+update(r,s,st,c){if(c&&c.anim&&s===2&&c.prev===1)growBars(r.querySelector('#pb'),{delay:150,step:90})}};
+
+const GEN=[{ctx:'Once upon a',d:[['time',.91],['hill',.02],['midnight',.02],['mountain',.01]],pick:0},{ctx:'Once upon a time',d:[['there',.38],[',',.22],['in',.12],['the',.06]],pick:2},{ctx:'Once upon a time in',d:[['a',.55],['the',.21],['ancient',.03],['an',.03]],pick:0},{ctx:'Once upon a time in a',d:[['small',.18],['land',.11],['kingdom',.09],['village',.08]],pick:3}];
+SC.generate={mount(r){r.innerHTML=`<div class="ab big" style="left:0;top:20px;width:1120px" id="gctx"></div><div class="ab" style="left:0;top:200px;width:760px" id="gbars"></div><p class="ab lab" id="gnote" style="left:0;top:470px;width:900px"></p><div class="ab card" data-in="4" style="left:0;top:560px;width:900px"><p class="sm">A chatbot works the same way: your message plus its reply so far is the text, and it keeps predicting the next token.</p></div>`},
+update(r,s,st,c){const i=Math.min(s,3);if(r._gi===i)return;const old=r.querySelector('#gw');const oldR=old?old.getBoundingClientRect():null;r._gi=i;const g=GEN[i];const next=g.d[g.pick][0];const words=g.ctx.split(' ');const last=words.pop();
+r.querySelector('#gctx').innerHTML=`${words.join(' ')} <span id="glast">${last}</span> <span class="tok blank" style="min-width:150px"><span id="gw" style="display:inline-block">${next}</span></span>`;r.querySelector('#gbars').innerHTML=bars(g.d.map(([w,p],j)=>({w,p,top:j===g.pick})),{max:1});r.querySelector('#gnote').innerHTML=g.pick===0?`Sampled “${next}”, the most likely token.`:`Sampled “${next}”: not the top token. Sampling by probability keeps the text from being repetitive.`;
+if(!c||!c.anim)return;const fwd=c.fresh||c.prev===i-1;if(!fwd)return;if(!c.fresh&&oldR)A.fly(r.querySelector('#glast'),oldR,{keepSize:true,dur:600});const gb=r.querySelector('#gbars');growBars(gb,{delay:c.fresh?100:500,step:80});const pick=gb.querySelectorAll('.bar')[g.pick];const d=c.fresh?1100:1500;A.from(pick,{opacity:.35},{delay:d-400,dur:400});A.fly(r.querySelector('#gw'),pick.querySelector('.nm'),{delay:d,dur:750,keepSize:true});A.from(r.querySelector('#gnote'),{opacity:0},{delay:d+600,dur:400})}};
+
+const ALIYA='Aliya grew up in <span id="cl">Shymkent</span>. After school she moved to <span id="tr">Almaty</span>, studied computer science and found a job at a bank. She likes her new life, but every summer she flies back home to <span class="tok blank" id="ans" style="font-size:36px;min-width:180px">&nbsp;</span>';
+SC.context={mount(r){r.innerHTML=`<div class="ab card" style="left:0;top:20px;width:1110px;padding:30px 36px"><p class="mid" style="line-height:1.55">${ALIYA}</p></div>
+<div class="ab" data-in="2" style="left:0;top:420px;display:flex;gap:28px"><div class="card" style="width:520px"><p class="sm"><span class="k">Shymkent</span>: the clue, about 30 tokens back</p></div><div class="card" style="width:520px"><p class="sm"><span class="warn">Almaty</span>: a trap, mentioned more recently</p></div></div>`},
+update(r,s,st,c){r.querySelector('#ans').innerHTML=s>=1?'<span id="answ" style="display:inline-block">Shymkent</span>':'&nbsp;';r.querySelector('#cl').className=s>=2?'k':'';r.querySelector('#tr').className=s>=2?'warn':'';if(c&&c.anim&&s===1&&c.prev===0)A.fly(r.querySelector('#answ'),r.querySelector('#cl'),{dur:900});if(c&&c.anim&&s===2){A.flash(r.querySelector('#cl'),'rgba(242,200,91,.35)',{dur:900});A.flash(r.querySelector('#tr'),'rgba(232,131,107,.35)',{delay:300,dur:900})}}};
+
+const RW=['Aliya','grew','up','in','Shymkent','.','After','school','she','moved','to','Almaty','…','home','to','___'];
+const RT=[{t:4,keep:1},{t:9,keep:.55},{t:11,keep:.31},{t:15,keep:.08}];
+SC.rnn={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:0;width:1120px">${toks(RW.map((w,i)=>({w,c:w==='Shymkent'?'k':w==='___'?'blank':''})),{style:'gap:8px'})}</div>
+<div class="ab" style="left:0;top:180px;width:600px"><p class="eq">h<sub>t</sub> = tanh(W<sub>h</sub> h<sub>t−1</sub> + W<sub>x</sub> x<sub>t</sub>)</p><p class="lab" style="margin-top:8px">The hidden state h is rewritten after every token.</p>
+<div style="margin-top:40px"><p class="lab">Information from “Shymkent” still in h (illustrative)</p><div style="margin-top:12px;height:30px;background:#1b1f27;border-radius:4px;overflow:hidden;width:560px"><div id="rkeep" style="height:100%;background:var(--k)"></div></div><p class="mid" id="rpc" style="margin-top:10px"></p></div></div>
+<div class="ab" style="left:700px;top:170px;text-align:center"><p class="lab" id="rlab" style="margin-bottom:10px"></p><div id="rvec"></div><p class="lab" style="margin-top:10px">fixed size, e.g. 512 numbers</p></div>`},
+draw(r,t,keep){r.querySelectorAll('.tok').forEach((e,i)=>{e.style.opacity=i<=t?1:.35;e.style.outline=i===t?'2px solid var(--ink)':'none'});r.querySelector('#rkeep').style.width=(keep*100)+'%';r.querySelector('#rpc').textContent=Math.round(keep*100)+'%';if(r._rt!==t){r._rt=t;r.querySelector('#rlab').innerHTML=`h after “${RW[t]}”`;r.querySelector('#rvec').innerHTML=vec(randVec(70+t,9,.6).map(Math.tanh),{d:2})}},
+update(r,s,st,c){const cur=RT[Math.min(s,3)];if(c&&c.anim&&c.prev>=0&&s===c.prev+1&&s<=3){const a=RT[c.prev],n=cur.t-a.t;A.tween(p=>this.draw(r,Math.min(cur.t,a.t+Math.ceil(p*n)),a.keep+(cur.keep-a.keep)*p),{dur:n*300,linear:true})}else this.draw(r,cur.t,cur.keep)}};
+
+SC.rnnprob={mount(r){const cards=[['Fixed-size hidden state','The same 512 numbers for 5 tokens or 5,000.'],['Long-range information fades','Old information is overwritten step after step; gradients through many steps vanish.'],['Strictly sequential','Step t needs h<sub>t−1</sub>, so token 1,000 waits for tokens 1 to 999. A GPU sits mostly idle.']];r.innerHTML=`<div class="ab" style="left:0;top:40px;width:1110px;display:flex;flex-direction:column;gap:22px">${cards.map((c,i)=>`<div class="card" data-in="${i}" style="display:grid;grid-template-columns:60px 1fr;gap:18px;align-items:baseline"><span style="font:700 40px var(--sans);color:var(--warn)">${i+1}</span><div><p class="mid">${c[0]}</p><p class="sm mut" style="margin-top:6px">${c[1]}</p></div></div>`).join('')}</div>`}};
+
+SC.history={mount(r){const EN=['the','European','Economic','Area'],FR=['la','zone','économique','européenne'];r.innerHTML=`${OV('hal')}
+<p class="ab pin" style="left:0;top:0">2014 · Bahdanau, Cho, Bengio: translation with attention</p>
+<div class="ab" id="hen" style="left:0;top:70px;display:flex;gap:16px;align-items:center"><span class="lab" style="width:100px">English</span>${EN.map(w=>`<span class="tok k">${w}</span>`).join('')}</div>
+<div class="ab" id="hfr" style="left:0;top:270px;display:flex;gap:16px;align-items:center"><span class="lab" style="width:100px">French</span>${FR.map(w=>`<span class="tok q">${w}</span>`).join('')}</div>
+<div class="ab" style="left:0;top:360px;display:flex;gap:12px;flex-wrap:wrap;width:1110px"><span class="pin q">writing each French word, the model looks back at every English word</span><span class="pin k">the lines cross: it learned the word-order flip by itself</span></div>
+<div class="ab" data-in="1" style="left:0;top:470px;width:1110px;display:flex;align-items:center;gap:20px"><div class="card" style="flex:1"><p class="lab">2014</p><p class="mid" style="margin-top:4px">RNN + attention</p></div><span style="font:300 48px var(--sans);color:var(--mut)">→</span><div class="card" style="flex:1.4;border-color:var(--q)"><p class="lab">2017 · Vaswani et al., “Attention Is All You Need”</p><p class="mid" style="margin-top:4px">attention only, no RNN: the <span class="q">Transformer</span></p></div></div>`},
+update(r,s,st,c){let an=c&&c.anim&&c.fresh;const fr=[...r.querySelectorAll('#hfr .tok')],en=[...r.querySelectorAll('#hen .tok')],AL=[0,3,2,1];later(()=>{links(r,'hal',fr.map((t,i)=>({a:t,b:en[AL[i]],c:'var(--q)',w:3})));if(an){an=false;const o=A.on;A.on=true;fr.forEach((t,i)=>A.from(t,{opacity:0,transform:'translateY(10px)'},{delay:400+i*900,dur:400}));const svg=r.querySelector('#hal');A.draw(svg.querySelectorAll('line'),{delay:800,step:900,dur:600});A.each(svg.querySelectorAll('polygon'),{opacity:0},{delay:1300,dur:250},900);A.each(en,{backgroundColor:'rgba(242,200,91,0)'},{delay:0,dur:10},0);AL.forEach((e,i)=>A.flash(en[e],'rgba(242,200,91,.5)',{delay:1300+i*900,dur:700}));A.on=o}})}};
+
+const IW=['Aliya','grew','up','in','Shymkent','.','…','she','moved','to','Almaty','…','flies','back','home','to','___'];
+const IA={0:.05,4:.62,10:.08,14:.1};
+SC.idea={mount(r){r.innerHTML=`<svg id="ia" class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none"></svg><div class="ab" style="left:0;top:330px;width:1120px">${toks(IW.map((w,i)=>({w,c:w==='Shymkent'?'k':w==='___'?'blank':'',a:'style="font-size:23px;padding:7px 8px 9px;min-width:0"'})),{style:'gap:6px;flex-wrap:nowrap'})}</div>
+<p class="ab mid" data-in="1" style="left:0;top:470px;width:1100px">The blank looks directly at every earlier word and decides how much each one matters. This is <b>attention</b>.</p>`},
+draw(r){const ts=r.querySelectorAll('.tok');const b=ts[ts.length-1];const pairs=[];ts.forEach((t,i)=>{if(i===ts.length-1||IW[i]==='…')return;const w=IA[i]??.012;pairs.push({a:b,b:t,w:1+w*14,o:.35+Math.min(.65,w*1.4),c:i===4?'k':'mut',lift:40+Math.abs(i-16)*14,head:false})});pairs.sort((x,y)=>x.w-y.w);arcs(r,'ia',pairs)},update(r,s,st,c){let an=c&&c.anim&&c.fresh;later(()=>{this.draw(r);if(an){an=false;const on=A.on;A.on=true;drawArcs(r,'ia',{step:70,delay:200,dur:800});A.on=on}})}};
+
+SC.pipeline={mount(r){const tk=['The',' capital',' of',' Kazakh','stan',' is'];const ar=(c='')=>`<span style="font:400 44px var(--sans);color:var(--mut);align-self:flex-start;margin-top:34px;${c}">→</span>`;r.innerHTML=`
+<div class="ab" style="left:0;top:10px;width:1110px;display:flex;gap:40px;align-items:flex-start">
+<div style="display:flex;flex-direction:column;gap:16px">
+<div id="pt" style="display:flex;gap:8px">${tk.map(t=>`<span class="tok" style="font-size:24px;white-space:pre">${t.replace(' ','␣')}</span>`).join('')}</div>
+<p class="lab">1 · text → tokens (␣ = space; illustrative split)</p>
+<div data-in="1" id="pv" style="display:flex;gap:14px;margin-top:10px">${tk.map((t,i)=>vec(randVec(90+i,8,2.2),{show:6})).join('')}</div>
+<p class="lab" data-in="1">2 · each token → a vector (12,288 numbers in GPT-3)</p></div>
+<div data-in="2" style="display:flex;align-items:center;gap:24px;margin-top:60px">${ar()}
+<div style="width:360px;display:flex;flex-direction:column;gap:12px">
+<div class="card" style="border-color:var(--q);text-align:center;padding:12px 16px"><p class="mid">Attention</p><p class="lab">vectors exchange information</p></div>
+<div class="card" data-in="3" style="text-align:center;padding:12px 16px"><p class="mid">MLP</p><p class="lab">each vector processed on its own</p></div>
+<p class="lab" data-in="3" style="text-align:center">× 96 layers in GPT-3</p></div></div></div>
+<div class="ab" data-in="4" style="left:0;top:580px;width:1110px;display:flex;align-items:center;gap:30px">
+<p class="lab" style="width:260px">3 · last vector → a probability for every possible next token</p>${ar()}<div style="width:640px" id="pbb">${bars(M.nextWords.slice(0,4).map((x,i)=>({w:x[0],p:M.P[i],top:i===0})),{max:M.P[0]})}</div></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===1&&c.prev===0){const ts=r.querySelectorAll('#pt .tok');r.querySelectorAll('#pv .vec').forEach((v,k)=>{v.parentElement.style.transitionDelay='0ms';A.fly(v,ts[k],{delay:k*90,dur:750,kf:{opacity:.3}})})}if(s===4)growBars(r.querySelector('#pbb'),{delay:300})}};
+
+function plane(svg,o){const W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),S=o.S??110,cx=W/2,cy=H/2;const P=v=>[cx+v[0]*S,cy-v[1]*S];const st={items:o.items,drag:null};
+function draw(){let h='';for(let i=-6;i<=6;i++){h+=`<line x1="${cx+i*S/2}" y1="0" x2="${cx+i*S/2}" y2="${H}" stroke="#1d2129"/><line x1="0" y1="${cy+i*S/2}" x2="${W}" y2="${cy+i*S/2}" stroke="#1d2129"/>`}h+=`<line x1="0" y1="${cy}" x2="${W}" y2="${cy}" stroke="#596070"/><line x1="${cx}" y1="0" x2="${cx}" y2="${H}" stroke="#596070"/>`;
+st.items.forEach(it=>{const[x,y]=P(it.v);h+=arrowSvg(cx,cy,x,y,it.col||'var(--ink)',it.w??4);if(it.label)h+=`<text x="${x+(it.lx??12)}" y="${y+(it.ly??-10)}" fill="${it.col||'var(--ink)'}" font-size="24" paint-order="stroke" stroke="var(--bg)" stroke-width="5">${it.label}</text>`;if(it.drag)h+=`<circle cx="${x}" cy="${y}" r="16" fill="none" stroke="${it.col}" stroke-width="2" stroke-dasharray="4 4"/>`});svg.innerHTML=h}
+svg.addEventListener('pointerdown',e=>{const d=st.items.find(i=>i.drag);if(!d)return;st.drag=d;svg.setPointerCapture(e.pointerId);mv(e)});
+function mv(e){if(!st.drag)return;const b=svg.getBoundingClientRect();const x=(e.clientX-b.left)/scale,y=(e.clientY-b.top)/scale;let v=[(x-cx)/S,(cy-y)/S];const lim=Math.min(W,H)/2/S-.15;v=v.map(t=>Math.max(-lim*W/Math.min(W,H),Math.min(lim*W/Math.min(W,H),t)));v[1]=Math.max(-(H/2/S-.15),Math.min(H/2/S-.15,v[1]));st.drag.v=v;draw();o.onMove&&o.onMove(st)}
+svg.addEventListener('pointermove',mv);svg.addEventListener('pointerup',()=>st.drag=null);svg.style.cursor='crosshair';svg.style.touchAction='none';draw();return{st,draw}}
+
+function grow3d(sp,ids,o={}){ids.forEach((id,k)=>{const it=sp.item(id);if(!it)return;it._v=it._v||it.v.slice();if(it.from)it._f=it._f||it.from.slice();const V=it._v,F=it._f||[0,0,0];A.tween(t=>{it.v=lerp(F,V,t)},{delay:(o.delay??0)+k*(o.step??140),dur:o.dur??750})})}
+function colsMat(words,seed,hl,o={}){const r=rng(seed);const cw=o.cw??74,rows=o.rows??6;const cols=words.length;const tpl=`grid-template-columns:repeat(${cols},${cw}px);column-gap:6px`;let head=`<div style="display:grid;${tpl};padding-left:14px;margin-bottom:6px">${words.map((w,j)=>{const[a,b]=w.split('|');return`<div class="lab chd" style="text-align:center;white-space:nowrap;line-height:1.15;${j===hl?'color:var(--q)':''}">${a}${b?`<br><span style="font-size:15px;opacity:.8">${b}</span>`:''}</div>`}).join('')}</div>`;let cells='';for(let i=0;i<rows+2;i++)for(let j=0;j<cols;j++){const isDotC=words[j]==='⋯';if(i===rows){cells+=`<span class="dots">${isDotC?'⋱':'⋮'}</span>`;continue}if(isDotC){cells+=`<span class="dots">⋯</span>`;continue}let x=(o.s??1.2)*gauss(r);if(j===hl&&o.hv)x=i<rows?o.hv[i]:o.hv[o.hv.length-1];cells+=`<span class="${j===hl?'hc':x>=0?'p':'n'}" style="text-align:center">${fmt(x,o.d??1)}</span>`}return`<div>${head}<div class="mat" ${o.id?`id="${o.id}"`:''} style="${tpl}">${cells}</div></div>`}
+
+SC.embed={mount(r){const tk=[['a',257],['fluffy',39145],['blue',4171],['creature',7185],['roamed',47830],['the',262],['verdant',29052],['forest',8222]];r.innerHTML=`
+<div class="ab big" id="esent" style="left:0;top:0">${tk.map(x=>`<span>${x[0]}</span>`).join(' ')}</div>
+<div class="ab" id="etok" style="left:0;top:100px;display:flex;gap:10px">${tk.map(([w,id],i)=>`<div style="text-align:center"><span class="tok ${i===3?'q':''}">${w}</span><p class="lab eid" style="margin-top:6px">${id}</p></div>`).join('')}</div>
+
+<div class="ab" data-in="1" style="left:0;top:270px">${colsMat(['0|!','1|"','⋯','7185|creature','⋯','50,256|end of text'],7,3,{id:'wem',cw:96,hv:M.E[3]})}</div>
+${OV('elk')}<div class="ab" style="left:0;top:600px;width:1110px;display:flex;gap:10px;flex-wrap:wrap"><span class="pin">ID = the token’s number in a 50,257-token list (illustrative)</span><span class="pin">rare words split: verdant → ver + dant</span><span class="pin q" data-in="1">token ID = which column of W<sub>E</sub> to take</span><span class="pin" data-in="1">one learned column per token · 12,288 × 50,257</span></div>
+<svg class="ab" data-in="2" width="1120" height="780" style="left:0;top:0;pointer-events:none">${arrowSvg(660,420,760,420,'var(--q)')}</svg>
+<div class="ab" data-in="2" style="left:790px;top:250px;text-align:center"><p class="lab" style="margin-bottom:8px">E(creature)</p>${vec(M.E[3],{cls:'q',id:'ecv'})}<p class="lab" style="margin-top:8px">12,288 numbers</p></div>`},
+update(r,s,st,c){let an=c&&c.anim&&s===1&&c.prev===0;later(()=>{if(s>=1){links(r,'elk',[{a:r.querySelectorAll('.eid')[3],b:r.querySelectorAll('.chd')[3],c:'var(--q)',w:2.5}]);if(an){an=false;const o=A.on;A.on=true;drawLinks(r,'elk',{delay:300,dur:600});A.on=o}}else r.querySelector('#elk').innerHTML=''});
+r.querySelectorAll('.eid').forEach((e,k)=>{e.style.color=s>=1&&k===3?'var(--q)':''});if(!c||!c.anim)return;if(s===0&&c.fresh){const ws=r.querySelectorAll('#esent span');r.querySelectorAll('#etok .tok').forEach((t,k)=>A.fly(t,ws[k],{delay:600+k*70,dur:750}));A.each(r.querySelectorAll('.eid'),{opacity:0},{delay:1500,dur:400},50)}
+const cells=[...r.querySelectorAll('#wem span')],col=j=>cells.filter((_,k)=>k%6===j);
+if(s===1&&c.prev===0){A.flash(r.querySelectorAll('.eid')[3],'rgba(92,200,230,.4)',{delay:0,dur:600});[0,1,2,3].forEach((j,k)=>col(j).forEach(e=>A.flash(e,'rgba(92,200,230,.35)',{delay:900+k*320,dur:420})));A.flash(r.querySelectorAll('#etok .tok')[3],'rgba(92,200,230,.4)',{delay:200,dur:600})}
+if(s===2&&c.prev===1){const cs=col(3).filter(e=>!e.classList.contains('dots'));A.fly(r.querySelector('#ecv'),cs,{dur:900,delay:100})}}};
+
+const _hcStyle=document.createElement('style');_hcStyle.textContent='.mat span.hc{color:var(--q);background:rgba(92,200,230,.14);border-radius:3px}';document.head.appendChild(_hcStyle);
+
+const WORDS={cat:[1.25,.9,.55],dog:[1.45,.7,.8],creature:[1.0,1.15,.3],Almaty:[-1.3,.95,.75],Astana:[-1.5,1.25,.35],Shymkent:[-1.05,.75,1.1],blue:[.9,.25,-1.35],green:[1.3,.2,-1.05],roamed:[-.6,1.45,-1.0],walked:[-1.0,1.25,-1.25]};
+const WCOL={cat:'var(--ink)',dog:'var(--ink)',creature:'var(--ink)',Almaty:'var(--k)',Astana:'var(--k)',Shymkent:'var(--k)',blue:'var(--q)',green:'var(--q)',roamed:'var(--v)',walked:'var(--v)'};
+SC.space={mount(r){r.innerHTML=`<svg class="ab" id="sp" width="1120" height="700" style="left:0;top:0"></svg><p class="ab lab" style="left:0;top:720px;width:1100px">A 3-D picture of a 12,288-D space (positions illustrative). Drag to rotate.</p>`;const items=Object.entries(WORDS).map(([w,v])=>({id:w,v,col:WCOL[w],label:w,w:2.5}));r._s=space3d(r.querySelector('#sp'),{items,scale:220,show:[],dy:70})},
+update(r,s,st,c){const g=[['cat','dog','creature'],['Almaty','Astana','Shymkent'],['blue','green','roamed','walked']];r._s.set(g.slice(0,s+1).flat());if(c&&c.anim&&s<3&&(c.fresh||c.prev===s-1))grow3d(r._s,g[s],{delay:c.fresh?300:0})}};
+
+const DIRW={man:[1.07,.47,.73],woman:[.41,.47,.28],king:[1.07,1.53,.73],queen:[.47,1.5,.27],Kazakhstan:[-1.4,.2,-.1],Astana:[-1.3,1.05,-.55],Japan:[-1.0,.2,-.85],Tokyo:[-.9,1.05,-1.3],France:[-.35,.2,-1.4],Paris:[-.25,1.05,-1.85]};
+SC.direction={mount(r){r.innerHTML=`<svg class="ab" id="dsp" width="1120" height="640" style="left:0;top:0"></svg>
+<p class="ab mid" id="deq" style="left:0;top:650px;width:1110px"></p>`;const it=[];['man','woman','king','queen'].forEach(w=>it.push({id:w,v:DIRW[w],label:w,col:w==='queen'?'var(--q)':'var(--ink)',w:2.5}));it.push({id:'d1',from:DIRW.man,v:DIRW.woman,col:'var(--warn)',w:3,dash:1});it.push({id:'d2',from:DIRW.king,v:DIRW.queen,col:'var(--warn)',w:3,dash:1});
+[['Kazakhstan','Astana'],['Japan','Tokyo'],['France','Paris']].forEach(([a,b])=>{it.push({id:a,v:DIRW[a],label:a,col:'var(--mut)',w:2});it.push({id:b,v:DIRW[b],label:b,col:'var(--k)',w:2});it.push({id:a+'>',from:DIRW[a],v:DIRW[b],col:'var(--v)',w:3,dash:1})});r._s=space3d(r.querySelector('#dsp'),{items:it,scale:190,show:[],dy:90})},
+update(r,s,st,c){const sets=[['man','woman','king'],['man','woman','king','d1'],['man','woman','king','queen','d1','d2'],['Kazakhstan','Astana','Japan','Tokyo','France','Paris','Kazakhstan>','Japan>','France>']];const S=r._s;S.set(sets[Math.min(s,3)]);r.querySelector('#deq').innerHTML=['Directions in the space can carry meaning.','The difference woman − man is a vector too.','E(king) + (E(woman) − E(man)) ≈ E(queen)','One direction ≈ “capital of”: the same shift for each country.'][Math.min(s,3)];
+const q=S.item('queen'),d2=S.item('d2');q.op=1;d2.from=DIRW.king;d2.v=DIRW.queen;if(!c||!c.anim)return;
+if(s===0&&c.fresh)grow3d(S,['man','woman','king'],{delay:300});
+if(s===1&&c.prev===0)grow3d(S,['d1'],{dur:900});
+if(s===2&&c.prev===1){A.tween(t=>{d2.from=lerp(DIRW.man,DIRW.king,t);d2.v=lerp(DIRW.woman,DIRW.queen,t)},{dur:1300,delay:200});A.tween(t=>{q.op=t},{delay:1400,dur:500});grow3d(S,['queen'],{delay:1400,dur:600})}
+if(s===3&&c.prev===2){grow3d(S,['Kazakhstan','Japan','France','Astana','Tokyo','Paris'],{step:80});grow3d(S,['Kazakhstan>','Japan>','France>'],{delay:900,step:350,dur:700})}}};
+
+function pe(pos,n=9,d=12288){const out=[];for(let k=0;k<n-1;k++){const i=Math.floor(k/2),a=pos/Math.pow(10000,2*i/d);out.push(k%2?Math.cos(a):Math.sin(a))}const i=d/2-1,a=pos/Math.pow(10000,2*i/d);out.push(Math.cos(a));return out}
+SC.position={mount(r){r.innerHTML=`
+<div class="ab" style="left:0;top:0;display:flex;gap:10px">${M.T.map((w,i)=>`<div style="text-align:center"><span class="tok ${i===2?'q':''}">${w}</span><p class="lab" style="margin-top:6px">${i}</p></div>`).join('')}</div>
+<p class="ab sm" data-in="0" data-out="1" style="left:0;top:150px;width:1100px">Attention compares vectors with each other. Nothing in E(blue) says <i>where</i> “blue” is: “dog bites man” and “man bites dog” would give the same set of vectors.</p>
+<div class="ab" data-in="1" style="left:0;top:150px;display:flex;align-items:center;gap:26px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">E(blue)</p>${vec(M.E[2])}</div><span class="mid">+</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">P(2), position 2</p>${vec(randVec(612,9,.35),{d:2,cls:'k'})}</div><span class="mid">=</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">input vector</p>${vec(add(M.E[2],randVec(612,9,.35)),{cls:'q',id:'pin'})}</div></div>
+<div class="ab" data-in="2" style="left:0;top:470px;width:1100px"><p class="sm">“blue” at position 7 would get P(7) instead, so the same word gives a different input vector.</p><p class="lab" style="margin-top:14px">GPT-3 learns one position vector per position: a 2,048 × 12,288 matrix, trained like W<sub>E</sub>. The original Transformer used fixed sine/cosine waves instead.</p></div>`},
+update(r,s,st,c){if(c&&c.anim&&s===1&&c.prev===0){A.vcount(r.querySelector('#pin'),M.E[2],add(M.E[2],randVec(612,9,.35)),{delay:700,dur:900});A.from(r.querySelector('#pin'),{opacity:.2},{delay:300,dur:500})}if(c&&c.anim&&s===0&&c.fresh)A.flash(r.querySelectorAll('.tok')[2],'rgba(92,200,230,.4)',{delay:300,dur:800})}};
+
+const DA=randVec(800,64,1),DB=add(mul(DA,.8),randVec(801,64,.6)),DC=randVec(802,64,1);
+SC.dot={mount(r){const ab=dot(DA,DB),ac=dot(DA,DC);r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:0;width:1110px">
+<div style="display:flex;align-items:center;gap:30px"><div style="text-align:center"><p class="lab" style="margin-bottom:8px">a</p>${vec(DA,{hl:[0,1,2],id:'dva'})}</div><span class="mid">·</span><div style="text-align:center"><p class="lab" style="margin-bottom:8px">b</p>${vec(DB,{hl:[0,1,2],id:'dvb'})}</div>
+<div style="margin-left:30px"><p class="sm">a · b = a<sub>1</sub>b<sub>1</sub> + a<sub>2</sub>b<sub>2</sub> + … + a<sub>64</sub>b<sub>64</sub></p><p class="sm" style="margin-top:16px" id="dterms">= <span>(${fmt(DA[0])})(${fmt(DB[0])})</span> <span>+ (${fmt(DA[1])})(${fmt(DB[1])})</span> <span>+ (${fmt(DA[2])})(${fmt(DB[2])})</span> <span>+ …</span></p><p class="mid" style="margin-top:16px" id="dtot">= ${fmtu(ab,2)}</p></div></div>
+<p class="lab" style="margin-top:40px">Multiply matching entries, add everything up: one number. These are 64-D vectors.</p></div>
+<div class="ab" data-in="1" data-out="2" style="left:0;top:0"><svg id="dp" width="640" height="640"></svg></div>
+<div class="ab" data-in="1" data-out="2" style="left:690px;top:40px;width:420px"><p class="lab">a · b = |a| |b| cos θ</p><p class="big" id="dv" style="margin-top:12px"></p><p class="sm mut" id="dw" style="margin-top:10px"></p><p class="lab" style="margin-top:40px">Drag the tip of b.</p></div>
+<div class="ab" data-in="2" style="left:0;top:20px;width:1100px">
+<div class="card" style="display:grid;grid-template-columns:330px 1fr;row-gap:14px;font:400 28px var(--serif)"><span>E(cat) · E(dog)</span><span class="v">+31.4 &nbsp; similar meaning</span><span>E(cat) · E(Astana)</span><span class="mut">+0.6 &nbsp; unrelated</span><span>E(hot) · E(cold)</span><span class="warn">−4.2 &nbsp; opposite along some directions</span></div>
+<p class="lab" style="margin-top:14px">Illustrative values. The two 64-D vectors from before: a·b = ${fmtu(ab,1)} (related), a·c = ${fmtu(ac,1)} (random c).</p>
+<p class="sm" style="margin-top:40px">Attention uses exactly this to ask “how well do these two vectors match?”</p></div>`;
+const it=[{id:'a',v:[1.9,.6],col:'var(--ink)',label:'a'},{id:'b',v:[1.2,1.6],col:'var(--q)',label:'b',drag:1}];const upd=()=>{const a=it[0].v,b=it[1].v;const d=dot(a,b);r.querySelector('#dv').textContent=fmtu(d,2);const c=d/Math.hypot(...a)/Math.hypot(...b);r.querySelector('#dw').textContent=c>.25?'same direction: positive':c<-.25?'opposite: negative':'about perpendicular: near 0';r.querySelector('#dv').className='big '+(c>.25?'v':c<-.25?'warn':'mut')};r._pl=plane(r.querySelector('#dp'),{items:it,S:120,onMove:upd});r._it=it;r._upd=upd;upd()},
+update(r,s,st,c){const b=r._it[1];if(!c||!c.anim)return;if(s===0&&c.fresh)dotAnim(r.querySelector('#dva'),r.querySelector('#dvb'),[...r.querySelectorAll('#dterms span')],r.querySelector('#dtot'),dot(DA,DB),{delay:400});
+if(s===1&&c.prev===0){const L=Math.hypot(...b.v),a0=Math.atan2(b.v[1],b.v[0]),v0=b.v.slice();A.tween(t=>{if(t>=1){b.v=v0}else{const a=a0+2*Math.PI*t;b.v=[L*Math.cos(a),L*Math.sin(a)]}r._pl.draw();r._upd()},{delay:600,dur:4200,linear:true})}}};
+
+SC.softmax={mount(r){const L=M.L,e=M.eL,N=M.nextWords.length;const tot8=e.reduce((a,b)=>a+b,0);r.innerHTML=`
+<p class="ab lab" style="left:0;top:8px">The capital of Kazakhstan is ___</p><p class="ab pin q" style="left:420px;top:0">tool 2 · any scores → positive weights that sum to 1</p>
+<div class="ab" style="left:0;top:60px;display:grid;grid-template-columns:150px 110px 150px 1fr;column-gap:20px;row-gap:6px;font:400 25px/1.25 var(--serif);width:1110px;align-items:center">
+<span class="lab">token</span><span class="lab" style="text-align:right">logit x</span><span class="lab" style="text-align:right">→ e<sup>x</sup></span><span class="lab" data-in="1">→ ÷ sum → probability</span>
+${M.nextWords.map(([w],i)=>`<span>${w}</span><span class="lx" style="text-align:right">${L[i].toFixed(1)}</span><span class="ex" style="text-align:right;display:inline-block">${comma(e[i])}</span><div data-in="1" class="smx" style="display:flex;align-items:center;gap:12px"><span class="tr" style="height:20px;flex:1;position:relative"><span class="fl" style="position:absolute;left:0;top:0;bottom:0;background:${i?'var(--ink)':'var(--q)'};border-radius:3px;transition:width .5s"></span></span><span class="pc lab" style="width:70px">—</span></div>`).join('')}
+<span class="mut">sum</span><span></span><span id="esum" style="text-align:right;border-top:1px solid var(--line)">${comma(tot8)}</span><span></span></div>
+<div class="ab" data-in="2" style="left:0;top:520px;width:1110px"><p class="lab">temperature T: probability = e<sup>x/T</sup> / sum &nbsp; <b id="tv" style="color:var(--ink)">T = 1.0</b></p><input id="tr" type="range" min="0.1" max="3" step="0.05" value="1" style="width:640px;margin-top:10px"><p class="sm mut" id="tn" style="margin-top:8px"></p></div>
+<p class="ab pin" data-in="1" style="left:0;top:700px">here over 8 tokens; the model sums over all 50,257</p>`;r._L=L},
+update(r,s,st,c){if(s<2)r.querySelector('#tr').value=1;const set=()=>{const T=s>=2?+r.querySelector('#tr').value:1;const p=softmax(r._L,T);r.querySelectorAll('.smx').forEach((el,i)=>{el.querySelector('.fl').style.width=(100*p[i])+'%';el.querySelector('.pc').textContent=pct(p[i])});r.querySelector('#tv').textContent='T = '+T.toFixed(2);r.querySelector('#tn').textContent=T<.6?'Low T: almost all probability on the top token (close to always picking it).':T>1.6?'High T: flatter, so less likely tokens get picked more often.':'T = 1: the model’s own distribution.'};set();r.querySelector('#tr').oninput=set;if(!c||!c.anim)return;const lx=r.querySelectorAll('.lx'),ex=r.querySelectorAll('.ex');
+if(s===0&&c.fresh){ex.forEach((e,k)=>{A.fly(e,lx[k],{delay:900+k*110,dur:600,keepSize:true});A.count(e,M.L[k],M.eL[k],x=>comma(x),{delay:900+k*110+300,dur:900})});const t8=M.eL.reduce((a,b)=>a+b,0);A.count(r.querySelector('#esum'),0,t8,x=>comma(x),{delay:2200,dur:700})}
+if(s===1&&c.prev===0){A.flash(r.querySelector('#esum'),'rgba(92,200,230,.4)',{dur:800});const p=softmax(M.L);r.querySelectorAll('.smx').forEach((el,k)=>{el.style.transitionDelay='0ms';A.from(el.querySelector('.fl'),{width:'0%'},{delay:600+k*110,dur:600});A.count(el.querySelector('.pc'),0,p[k],pct,{delay:600+k*110,dur:600})})}}};
+
+SC.mole={mount(r){const S=[['American shrew <b>mole</b>','animal'],['One <b>mole</b> of carbon dioxide','chemistry'],['Take a biopsy of the <b>mole</b>','skin']];r.innerHTML=`
+<div class="ab" style="left:0;top:0;width:560px;display:flex;flex-direction:column;gap:24px">${S.map((x,i)=>`<div class="card"><p class="sm">${x[0]}</p><div style="margin-top:12px;display:flex;align-items:center;gap:16px"><span class="lab">E(mole) =</span><span class="serif" style="font-size:20px">[${randVec(77,4,1.3).map(v=>fmt(v)).join(', ')}, …]</span></div></div>`).join('')}
+<p class="pin" style="align-self:flex-start">same token → the same vector · no context yet</p></div>
+<svg class="ab" id="msp" data-in="1" width="540" height="620" style="left:580px;top:0"></svg>
+<p class="ab pin" data-in="1" style="left:600px;top:640px">attention computes each shift Δ from the context</p>`;
+const base=[.3,.75,.2];r._s=space3d(r.querySelector('#msp'),{items:[{id:'e',v:base,label:'E(mole)',col:'var(--ink)',lx:-90,ly:-14},{id:'a',from:base,v:[1.1,1.3,1.0],col:'var(--v)',label:'animal',dash:1},{id:'b',from:base,v:[-1.1,1.55,-.4],col:'var(--k)',label:'chemistry',dash:1,lx:-60,ly:-14},{id:'c',from:base,v:[1.2,.15,-1.3],col:'var(--q)',label:'skin',dash:1}],scale:145,show:['e'],dy:70,dx:-50})},
+update(r,s,st,c){r._s.set(s>=1?['e','a','b','c']:['e']);if(c&&c.anim&&s===1&&c.prev===0)grow3d(r._s,['a','b','c'],{delay:500,step:300,dur:800})}};
+
+SC.goal={mount(r){r.innerHTML=`<svg id="ga" class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none"></svg>
+<div class="ab" style="left:0;top:250px">${toks(M.T.map((w,i)=>({w,c:i===3?'q':(i===1||i===2)?'':''})))}</div>
+<div class="ab" data-in="2" style="left:0;top:400px;width:1110px"><p class="mid">E(creature) &nbsp;+&nbsp; <span class="v">Δ</span> &nbsp;=&nbsp; E′(creature)</p><p class="lab" style="margin-top:12px">Δ should carry “fluffy” and “blue”, so E′ means “a fluffy blue creature”.</p></div>
+<div class="ab" data-in="3" style="left:0;top:560px;width:1110px"><p class="sm">Two questions for every token: <b>which</b> earlier tokens matter to me, and <b>what</b> should they send?</p></div>`},
+draw(r){const t=r.querySelectorAll('.tok');const on=+(r.dataset.s||0)>=1;r.querySelector('#ga').innerHTML='';if(!on)return;t[1].classList.add('k');t[2].classList.add('k');arcs(r,'ga',[{a:t[1],b:t[3],c:'k',w:4,lift:90},{a:t[2],b:t[3],c:'k',w:4,lift:60}])},
+update(r,s,st,c){r.dataset.s=s;const t=r.querySelectorAll('.tok');if(s<1){t[1].classList.remove('k');t[2].classList.remove('k')}let an=c&&c.anim&&s===1&&c.prev===0;later(()=>{this.draw(r);if(an){an=false;const o=A.on;A.on=true;drawArcs(r,'ga',{step:250,dur:900,width:false});A.on=o}})}};
+
+function mulRow(label,matSeed,matLab,inVec,inLab,outVec,outLab,cls,o={}){return`<div style="display:flex;align-items:center;gap:22px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">${matLab}</p>${mat(matSeed,{rows:7,cols:7,s:.9,cls:'mm'})}</div>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">${inLab}</p>${vec(inVec,{cls:'mi'})}</div><span class="mid">=</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">${outLab}</p>${vec(outVec,{cls:cls+' mo'})}</div>${label?`<p class="lab" style="width:260px;margin-left:10px">${label}</p>`:''}</div>`}
+function mulAnim(r,c,delay=300){if(c&&c.anim&&c.fresh)sweep(r.querySelector('.mm'),r.querySelector('.mo'),{delay})}
+function colsAnim(r,c){if(c&&c.anim&&c.prev===0)A.each(r.querySelectorAll('.qcol'),{opacity:0,transform:'translateY(12px)'},{delay:100,dur:450},110)}
+SC.query={mount(r){r.innerHTML=`
+<div class="ab" style="left:0;top:0">${mulRow('Each number of q = one row of W<sub>Q</sub> · E(creature). The highlighted row makes the highlighted number.',901,'W<sub>Q</sub> (64 × 12,288)',M.E[3],'E(creature)',M.Q[3],'q<sub>creature</sub> (64)','q')}</div>
+<p class="ab sm" data-in="0" data-out="1" style="left:0;top:330px;width:1100px">The query matrix W<sub>Q</sub> turns each token’s vector into a short <span class="q">query</span> vector: what this token is looking for.</p>
+<div class="ab" data-in="1" style="left:0;top:330px;width:1110px"><div style="display:flex;gap:18px">${M.T.map((w,i)=>`<div class="qcol" style="text-align:center"><span class="tok ${i===3?'q':''}" style="font-size:22px">${w}</span><div style="margin-top:10px">${vec(M.Q[i],{cls:'q',show:4,d:1})}</div></div>`).join('')}</div></div>
+<p class="ab lab" data-in="2" style="left:0;top:640px;width:1100px">Every token gets a query with the same W<sub>Q</sub>. In this head, nouns learn queries like “any adjectives before me?”. d<sub>k</sub> = 64, as in the original Transformer (GPT-3 uses 128).</p>`},update(r,s,st,c){mulAnim(r,c);if(s===1)colsAnim(r,c)}};
+
+SC.key={mount(r){r.innerHTML=`
+<div class="ab" style="left:0;top:0">${mulRow('Same mechanics, a different learned matrix.',902,'W<sub>K</sub> (64 × 12,288)',M.E[1],'E(fluffy)',M.K[1],'k<sub>fluffy</sub> (64)','k')}</div>
+<p class="ab sm" data-in="0" data-out="1" style="left:0;top:330px;width:1100px">The key matrix W<sub>K</sub> gives each token a <span class="k">key</span> vector: what this token offers to be matched on.</p>
+<div class="ab" data-in="1" style="left:0;top:330px;width:1110px"><div style="display:flex;gap:18px">${M.T.map((w,i)=>`<div class="qcol" style="text-align:center"><span class="tok ${[1,2,6].includes(i)?'k':''}" style="font-size:22px">${w}</span><div style="margin-top:10px">${vec(M.K[i],{cls:'k',show:4,d:1})}</div></div>`).join('')}</div></div>
+<p class="ab lab" data-in="2" style="left:0;top:640px;width:1100px">Queries and keys are both 64-D, so a query can be compared with every key by a dot product. Big dot product = the key answers the query.</p>`},update(r,s,st,c){mulAnim(r,c);if(s===1)colsAnim(r,c)}};
+
+SC.score={mount(r){const q=M.Q[3],k=M.K[1];r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:0;display:flex;align-items:center;gap:26px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">q<sub>creature</sub></p>${vec(q,{cls:'q',hl:[0,1,2],id:'sq'})}</div><span class="mid">·</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">k<sub>fluffy</sub></p>${vec(k,{cls:'k',hl:[0,1,2],id:'sk'})}</div>
+<div style="margin-left:24px"><p class="sm" id="sterms">= <span>(${fmt(q[0])})(${fmt(k[0])})</span> <span>+ (${fmt(q[1])})(${fmt(k[1])})</span> <span>+ (${fmt(q[2])})(${fmt(k[2])})</span> <span>+ … (61 more)</span></p><p class="big" id="stot" style="margin-top:14px">= ${fmtu(M.raw[3][1],2)}</p></div></div>
+<div class="ab" data-in="1" style="left:0;top:0;width:1110px">
+<div style="display:grid;grid-template-columns:240px repeat(8,104px);row-gap:16px;align-items:center;font:400 26px var(--serif)">
+<span></span>${M.T.map((w,i)=>`<span class="tok stk ${i>3?'':[1,2].includes(i)?'k':''}" style="font-size:21px;padding:7px 6px;text-align:center;${i>3?'opacity:.3':''}">${w}</span>`).join('')}
+<span class="q" id="sql">q<sub>creature</sub> · k</span>${M.raw[3].map((x,i)=>`<span class="rs" style="text-align:center;${i>3?'opacity:.25':''}">${i>3?'—':fmtu(x,1)}</span>`).join('')}
+<span data-in="2">÷ √64 = ÷ 8</span>${M.scaled[3].map((x,i)=>`<span class="ss" data-in="2" style="display:inline-block;text-align:center;${i>3?'opacity:.25':''}">${i>3?'—':fmtu(x,2)}</span>`).join('')}
+</div>
+<p class="lab" style="margin-top:30px">“creature” only looks at itself and earlier tokens. GPT works this way; we’ll see why in the next chapter.</p>
+<p class="sm" data-in="3" style="margin-top:40px">fluffy and blue score high: their keys line up with the creature’s query.</p></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh)dotAnim(r.querySelector('#sq'),r.querySelector('#sk'),[...r.querySelectorAll('#sterms span')],r.querySelector('#stot'),M.raw[3][1],{delay:400});
+const tk=r.querySelectorAll('.stk'),rs=r.querySelectorAll('.rs'),ss=r.querySelectorAll('.ss');
+if(s===1&&c.prev===0){A.flash(r.querySelector('#sql'),'rgba(92,200,230,.35)',{delay:200,dur:900});for(let j=0;j<4;j++){A.flash(tk[j],'rgba(242,200,91,.45)',{delay:500+j*420,dur:600});A.from(rs[j],{opacity:0,transform:'scale(.6)'},{delay:650+j*420,dur:420})}}
+if(s===2&&c.prev===1){for(let j=0;j<4;j++){ss[j].style.transitionDelay='0ms';A.fly(ss[j],rs[j],{keepSize:true,delay:j*120,dur:650});A.count(ss[j],M.raw[3][j],M.scaled[3][j],x=>fmtu(x,2),{delay:j*120+200,dur:700})}}}};
+
+SC.weights={mount(r){const w=M.WM[3].slice(0,4),s=M.scaled[3].slice(0,4);r.innerHTML=`
+<div class="ab" style="left:0;top:0;display:grid;grid-template-columns:160px 120px;row-gap:16px;font:400 28px var(--serif)"><span class="lab">key token</span><span class="lab" style="text-align:right">score</span>${M.T.slice(0,4).map((t,i)=>`<span class="${[1,2].includes(i)?'k':''}">${t}</span><span style="text-align:right">${fmtu(s[i],2)}</span>`).join('')}</div>
+<svg class="ab" data-in="1" width="1120" height="780" style="left:0;top:0;pointer-events:none">${arrowSvg(320,140,400,140)}</svg>
+<p class="ab lab" data-in="1" style="left:300px;top:90px">softmax</p>
+<div class="ab" id="wb" data-in="1" style="left:420px;top:44px;width:690px">${bars(M.T.slice(0,4).map((t,i)=>({w:t,p:w[i],top:[1,2].includes(i),lab:(w[i]*100).toFixed(1)+'%'})),{max:1})}</div>
+<p class="ab lab" data-in="1" style="left:420px;top:240px">These are the attention weights. They sum to 100%.</p>
+<p class="ab sm" data-in="2" style="left:0;top:330px;width:1100px">Read: when updating “creature”, take 47.5% of what “fluffy” sends, 46.1% of what “blue” sends, and very little from the rest.</p>`},update(r,s,st,c){if(c&&c.anim&&s===1&&c.prev===0)growBars(r.querySelector('#wb'),{delay:350,step:110,dur:700})}};
+
+SC.dragq={mount(r){const keys=[['a',[-1.7,.5],'var(--mut)'],['fluffy',[1.25,1.45],'var(--k)'],['blue',[1.6,.75],'var(--k)'],['creature',[-.3,-1.5],'var(--mut)']];const it=keys.map(([w,v,c])=>({id:w,v,col:c,label:'k '+w,w:3}));const q={id:'q',v:[1.5,1.25],col:'var(--q)',label:'q',drag:1,w:4};it.push(q);r.innerHTML=`
+<div class="ab" style="left:0;top:0"><svg id="dq" width="620" height="620"></svg></div>
+<div class="ab" style="left:660px;top:30px;width:450px"><p class="lab" style="margin-bottom:12px">softmax(q · k), live</p><div id="dqb">${bars(keys.map(k=>({w:k[0],p:.25})),{max:1})}</div><p class="lab" style="margin-top:30px">Drag the query q. A 2-D toy; a real head does this in 64-D.</p></div>`;const el=r.querySelector('#dqb');const upd=()=>{const s=keys.map(k=>dot(q.v,k[1])*1.3);setBars(el,softmax(s),{max:1})};plane(r.querySelector('#dq'),{items:it,S:115,onMove:upd});upd()}};
+
+SC.value={mount(r){const w=M.WM[3];r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:0">${mulRow('',903,'W<sub>V</sub> (12,288 × 12,288)',M.E[1],'E(fluffy)',M.V[1],'v<sub>fluffy</sub>','v')}
+<div style="margin-top:26px;display:flex;gap:12px;flex-wrap:wrap"><span class="pin v">value = what the token sends</span><span class="pin">12,288-D: it gets added to the embedding</span></div></div>
+${OV('vlk')}<div class="ab" data-in="1" style="left:0;top:0;width:1110px"><p class="lab"><span class="pin q" style="margin-right:10px">the weights from the table</span>decide how much of each value “creature” takes</p>
+<div style="display:flex;gap:26px;margin-top:14px;align-items:flex-start">${[0,1,2,3].map(j=>{const big=[1,2].includes(j),sc=(.55+.45*Math.sqrt(w[j]/w[1])).toFixed(3);return`<div class="vcol" style="width:170px;display:flex;flex-direction:column;align-items:center;gap:8px"><span class="tok ${big?'k':''}" style="font-size:21px;padding:6px 10px 8px">${M.T[j]}</span><div style="display:flex;align-items:center;gap:8px;width:170px;height:20px"><i class="wbar" style="display:block;height:14px;width:${Math.max(3,w[j]*220).toFixed(0)}px;background:${big?'var(--q)':'var(--ink)'};border-radius:3px"></i><span class="lab" style="${big?'color:var(--q)':''}">${(w[j]*100).toFixed(1)}%</span></div><span class="lab">× v<sub>${M.T[j]}</sub></span><div class="vt" style="transform:scale(${sc});transform-origin:50% 0;opacity:${(.35+.65*Math.sqrt(w[j]/w[1])).toFixed(2)}">${vec(M.V[j],{cls:big?'v':'g'})}</div></div>`}).join('')}</div></div>
+<div class="ab" data-in="1" id="vdbox" style="left:900px;top:120px;text-align:center"><p class="lab" style="margin-bottom:6px">Δ (sum)</p>${vec(M.delta,{cls:'v',id:'vd1'})}</div>
+<p class="ab pin v" data-in="1" style="left:0;top:450px">Δ ≈ ½ v<sub>fluffy</sub> + ½ v<sub>blue</sub>: almost nothing comes from “a” or “creature”</p>
+<div class="ab" data-in="2" style="left:0;top:505px;display:flex;align-items:center;gap:24px"><div style="text-align:center"><p class="lab" style="margin-bottom:6px">E(creature)</p>${vec(M.E[3])}</div><span class="mid">+</span><div style="text-align:center"><p class="lab" style="margin-bottom:6px">Δ</p>${vec(M.delta,{cls:'v',id:'vd2'})}</div><span class="mid">=</span><div style="text-align:center"><p class="lab" style="margin-bottom:6px">E′(creature)</p>${vec(M.Eafter,{cls:'q',id:'vep'})}</div>
+<div style="margin-left:24px;text-align:center">${creature({size:90,fluffy:1,col:'#5cc8e6',happy:1})}<p class="lab" style="margin-top:6px">now a fluffy blue creature</p></div></div>`},
+update(r,s,st,c){let an=c&&c.anim&&s===1&&c.prev===0;const W=M.WM[3];later(()=>{if(s>=1){arcs(r,'vlk',[...r.querySelectorAll('.vt')].map((e,k)=>({a:e,b:r.querySelector('#vd1'),below:true,c:[1,2].includes(k)?'v':'mut',w:1+W[k]*9,o:[1,2].includes(k)?.9:.5,lift:40+(3-k)*8})));if(an){an=false;const o=A.on;A.on=true;drawArcs(r,'vlk',{delay:1900,dur:700,step:80});A.on=o}}else r.querySelector('#vlk').innerHTML=''});
+if(!c||!c.anim)return;if(s===0&&c.fresh)sweep(r.querySelector('.mm'),r.querySelector('.mo'),{delay:300,col:'rgba(139,200,106,.42)'});
+if(s===1&&c.prev===0){r.querySelectorAll('.wbar').forEach((b,k)=>A.from(b,{width:'0px'},{delay:300+k*120,dur:600}));r.querySelectorAll('.vt').forEach((e,k)=>A.from(e,{transform:'scale(1)',opacity:1},{delay:1100+k*120,dur:800}));const z=M.delta.map(()=>0);A.from(r.querySelector('#vd1'),{opacity:.2},{delay:2200,dur:400});A.vcount(r.querySelector('#vd1'),z,M.delta,{delay:2600,dur:900})}
+if(s===2&&c.prev===1){A.fly(r.querySelector('#vd2'),r.querySelector('#vd1'),{dur:800,delay:250});A.vcount(r.querySelector('#vep'),M.E[3],M.Eafter,{delay:1100,dur:900});A.flash(r.querySelector('#vep'),'rgba(92,200,230,.25)',{delay:1100,dur:900})}}};
+
+SC.update3d={mount(r){r.innerHTML=`<svg class="ab" id="usp" width="1120" height="680" style="left:0;top:0"></svg><p class="ab lab" style="left:0;top:700px">3-D picture, illustrative. Drag to rotate.</p>`;const E=[.85,1.05,.1],Ep=[.75,.95,-1.15];r._s=space3d(r.querySelector('#usp'),{items:[{id:'f',v:[.5,.35,-1.45],col:'var(--k)',label:'fluffy',w:2,op:.7},{id:'b',v:[.15,.2,-1.5],col:'var(--k)',label:'blue',w:2,op:.7},{id:'e',v:E,col:'var(--ink)',label:'E(creature)'},{id:'d',from:E,v:Ep,col:'var(--v)',label:'Δ',dash:1,lx:-30,ly:40},{id:'ep',v:Ep,col:'var(--q)',label:'E′: fluffy blue creature',lx:12,ly:-12}],scale:200,show:['f','b','e'],dy:90})},
+update(r,s,st,c){const S=r._s;S.set([['f','b','e','d'],['f','b','e','d','ep']][Math.min(s,1)]);const e=S.item('e');e.op=s>=1?.35:1;e.label=s>=1?'':'E(creature)';if(!c||!c.anim)return;
+if(s===0&&c.fresh){grow3d(S,['f','b','e'],{delay:300});grow3d(S,['d'],{delay:1200,dur:1000})}
+if(s===1&&c.prev===0){const ep=S.item('ep');ep._v=ep._v||ep.v.slice();const E0=[.85,1.05,.1];A.tween(t=>{ep.v=lerp(E0,ep._v,t)},{delay:200,dur:1200});A.tween(t=>{e.op=1-.65*t},{delay:200,dur:1200})}}};
+
+SC.formula={mount(r){r.innerHTML=`
+<p class="ab" style="left:0;top:0;font:400 54px var(--serif)">Attention(Q, K, V) = <span id="fsm">softmax(</span> <span id="fq" class="q">Q</span><span id="fk" class="k">K<sup>T</sup></span> <span id="fsq">/ √d<sub>k</sub></span> <span id="fsm2">)</span> <span id="fv" class="v">V</span></p>
+<div class="ab" style="left:0;top:140px;width:1110px;display:grid;grid-template-columns:260px 1fr;row-gap:22px;font:400 27px/1.35 var(--serif)">
+<span class="q" data-in="1">Q</span><span data-in="1">all queries stacked as rows: 8 tokens × 64</span>
+<span class="k" data-in="1">K</span><span data-in="1">all keys stacked: 8 × 64</span>
+<span data-in="1"><span class="q">Q</span><span class="k">K</span><sup>T</sup></span><span data-in="1">every query · every key at once: an 8 × 8 grid of scores</span>
+<span data-in="1">/ √d<sub>k</sub></span><span data-in="1">÷ 8, keeps scores in a range where softmax is not saturated</span>
+<span data-in="1">softmax( … )</span><span data-in="1">row by row: each token’s weights sum to 1</span>
+<span class="v" data-in="1">· V</span><span data-in="1">each row of weights mixes the value vectors → one Δ per token</span></div>
+<p class="ab pin" data-in="1" style="left:0;top:640px">what we did for “creature”, for all tokens in one matrix product</p>`},update(r,s,st,c){if(!c||!c.anim)return;const f=(ids,d=0)=>ids.forEach(i=>A.flash(r.querySelector('#'+i),'rgba(236,235,231,.3)',{delay:d,dur:1100}));if(s===1){f(['fq','fk'],300);f(['fsq'],1100);f(['fsm','fsm2'],1700);f(['fv'],2300)}}};
+
+function attnGrid(id,cell,o={}){return`<div id="${id}">${grid(M.T,M.T,cell,{cw:o.cw??104,ch:o.ch??60,lw:o.lw??130,hh:34})}</div>`}
+function dotCell(p,show=true){const d=Math.round(8+Math.sqrt(p)*40);return`<i style="width:${d}px;height:${d}px;opacity:${p<.005?0:.25+.75*Math.sqrt(p)}"></i>${show&&p>=.1?`<b style="position:absolute;right:4px;bottom:2px;font:500 12px var(--sans);color:var(--mut)">${Math.round(p*100)}</b>`:''}`}
+
+SC.grid={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:0">${attnGrid('g1',(i,j)=>`<div class="c" data-i="${i}" data-j="${j}"></div>`)}</div>
+<p class="ab lab" style="left:0;top:580px;width:1100px">Rows: the token asking (its query). Columns: the token being looked at (its key). Values: q · k / 8.</p>
+<p class="ab sm" data-in="2" style="left:0;top:630px;width:1100px">Row “creature” matches chapter 4, but now it also has scores for later tokens: roamed, the, verdant, forest.</p>`},
+update(r,s,st,c){const cs=[...r.querySelectorAll('.c')];cs.forEach(c=>{const i=+c.dataset.i,j=+c.dataset.j;c.innerHTML=s>=1?fmtu(M.scaled[i][j],1):'';c.classList.toggle('sel',s>=2&&i===3);c.style.background=s>=1?`rgba(236,235,231,${Math.max(0,Math.min(.35,M.scaled[i][j]*.09)).toFixed(2)})`:''});if(!c||!c.anim)return;
+if(s===0&&c.fresh)A.each(r.querySelectorAll('.grid .h, .grid .r'),{opacity:0},{delay:200,dur:400},50);
+if(s===1&&c.prev===0){const order=[3,0,1,2,4,5,6,7];cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j,k=order.indexOf(i);A.from(e,{opacity:0,transform:i===3?'translateY(-40px)':'translateX(-12px)'},{delay:(k?600+k*160:0)+j*(k?25:60),dur:i===3?650:400})})}
+if(s===2&&c.prev===1)cs.filter(e=>+e.dataset.i===3&&+e.dataset.j>3).forEach((e,k)=>A.flash(e,'rgba(232,131,107,.55)',{delay:300+k*120,dur:900}))}};
+
+SC.training={mount(r){const rows=M.T.slice(0,7).map((_,i)=>[M.T.slice(0,i+1).join(' '),M.T[i+1]]);const sq=id=>`<div id="${id}" style="display:flex;gap:8px">${M.T.map(w=>`<span class="tok q" style="font-size:19px;padding:6px 9px 8px">${w}</span>`).join('')}</div>`;r.innerHTML=`
+<div class="ab" id="trows" style="left:0;top:0;width:1110px;display:grid;grid-template-columns:auto 50px auto;row-gap:8px;column-gap:10px;align-items:center;justify-content:start;font:400 27px var(--serif)">
+${rows.map(([c,n],i)=>`<span data-in="${i?1:0}" style="text-align:right">${c}</span><span data-in="${i?1:0}" class="mut" style="text-align:center">→</span><span data-in="${i?1:0}" class="q">${n}</span>`).join('')}</div>
+<div class="ab" data-in="2" style="left:0;top:350px;width:1110px"><div style="display:grid;grid-template-columns:250px 1fr;row-gap:12px;align-items:center"><span class="lab">RNN: 8 steps, one after another</span>${sq('rr')}<span class="lab">Transformer: one pass</span>${sq('rt')}</div>
+<p class="sm" style="margin-top:22px">8 tokens give 7 next-token predictions, all made in <b>one forward pass</b>: each position’s final vector predicts the token after it. The GPU works on all positions at once.</p></div>
+<div class="ab card" data-in="3" style="left:0;top:620px;width:1110px;border-color:var(--warn)"><p class="sm">The catch: position 3 must predict “roamed”. If “creature” could attend to “roamed”, it would just copy the answer.</p></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===2&&c.prev===1){r.querySelectorAll('#rr .tok').forEach((e,k)=>A.from(e,{opacity:.15},{delay:400+k*380,dur:300}));r.querySelectorAll('#rt .tok').forEach(e=>A.from(e,{opacity:.15},{delay:400,dur:300}))}}};
+
+SC.mask={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:0">${attnGrid('g2',(i,j)=>`<div class="c" data-i="${i}" data-j="${j}"></div>`)}</div>
+<p class="ab lab" id="mlab" style="left:0;top:580px;width:1100px"></p>
+<p class="ab sm" data-in="3" style="left:0;top:630px;width:1100px">Row “creature”: ${M.WM[3].slice(0,4).map((p,j)=>`${M.T[j]} ${(p*100).toFixed(1)}%`).join(', ')}. Exactly the weights from chapter 4.</p>`},
+update(r,s,st,cx){const cs=[...r.querySelectorAll('.c')];cs.forEach(c=>{const i=+c.dataset.i,j=+c.dataset.j;const m=j>i;c.classList.toggle('m',s>=1&&m);c.classList.toggle('sel',s>=3&&i===3);c.style.background='';if(s<2){c.innerHTML=s>=1&&m?'−∞':fmtu(M.scaled[i][j],1);if(!(s>=1&&m))c.style.background=`rgba(236,235,231,${Math.max(0,Math.min(.35,M.scaled[i][j]*.09)).toFixed(2)})`}else{c.innerHTML=m?'0':dotCell(M.WM[i][j])}});
+r.querySelector('#mlab').innerHTML=['Scores q · k / 8 for every pair.','Before softmax: set every score above the diagonal to −∞. A token can only see itself and earlier tokens.','After softmax: e<sup>−∞</sup> = 0, so future tokens get weight 0. Each row still sums to 100%.','After softmax: e<sup>−∞</sup> = 0, so future tokens get weight 0. Each row still sums to 100%.'][Math.min(s,3)];if(!cx||!cx.anim)return;
+if(s===1&&cx.prev===0)cs.filter(e=>+e.dataset.j>+e.dataset.i).forEach(e=>A.from(e,{backgroundColor:'#12151b',color:'rgba(0,0,0,0)'},{delay:200+(+e.dataset.j-+e.dataset.i-1)*160,dur:450}));
+if(s===2&&cx.prev===1){cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j;const d=e.querySelector('i');if(d)A.from(d,{transform:'scale(0)'},{delay:200+i*110+j*20,dur:500});else A.from(e,{color:'rgba(0,0,0,0)'},{delay:100,dur:400})})}
+if(s===3&&cx.prev===2)cs.filter(e=>+e.dataset.i===3&&+e.dataset.j<4).forEach((e,k)=>A.flash(e,'rgba(92,200,230,.4)',{delay:k*150,dur:800}))}};
+
+SC.scale={mount(r){const raw=M.raw[3].slice(0,4);r.innerHTML=`
+<div class="ab" style="left:0;top:0;width:1110px"><p class="sm">Raw scores for “creature”: ${raw.map(x=>fmtu(x,1)).join(', ')}</p>
+<p class="lab" style="margin-top:10px">64 terms added up → big numbers. The longer the vectors, the bigger.</p></div>
+<div class="ab" style="left:0;top:150px;width:700px"><p class="lab" style="margin-bottom:12px">softmax(scores / <b id="dv" style="color:var(--ink)"></b>)</p><div id="sb">${bars(M.T.slice(0,4).map(t=>({w:t,p:.25})),{max:1})}</div>
+<input id="sr" type="range" min="1" max="16" step="0.5" value="8" style="width:640px;margin-top:26px"><p class="lab" style="margin-top:4px">divide by: 1 (no scaling) … 8 = √64 … 16</p></div>
+<div class="ab card" style="left:740px;top:150px;width:370px"><p class="sm">Big scores → softmax gives almost only 0s and 1s → almost no gradient → training stalls.</p><p class="lab" style="margin-top:12px">÷ √d<sub>k</sub> brings scores back to about 1.</p></div>`;const el=r.querySelector('#sb'),sl=r.querySelector('#sr');const upd=()=>{const d=+sl.value;r.querySelector('#dv').textContent=d===1?'1':d===8?'√64 = 8':d;setBars(el,softmax(raw.map(x=>x/d)),{max:1,lab:p=>(p*100).toFixed(1)+'%'})};sl.oninput=upd;r._upd=upd;upd()},
+update(r,s,st,c){if(c&&c.anim&&c.fresh){const sl=r.querySelector('#sr');A.tween(t=>{const v=t>=1?8:(t<.5?8-14*t:1+14*(t-.5));sl.value=Math.round(v*2)/2;r._upd()},{delay:900,dur:3600,linear:true})}}};
+
+SC.adjs={mount(r){const w=M.WM[7];r.innerHTML=`<svg id="aa" class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none"></svg>
+<div class="ab" style="left:0;top:200px">${toks(M.T.map((t,i)=>({w:t,c:i===7?'q':[1,2,6].includes(i)?'k':''})))}</div>
+<div class="ab" id="ab" style="left:0;top:300px;width:640px">${bars(M.T.map((t,i)=>({w:t,p:w[i],top:[1,2,6].includes(i)})),{max:.5})}</div>
+<div class="ab" data-in="1" style="left:680px;top:290px;width:430px;display:flex;flex-direction:column;gap:14px"><div class="card"><p class="sm">Each word’s weight comes from its own score. Unrelated words send little.</p></div><div class="card" style="border-color:var(--warn)"><p class="sm">But fluffy and blue describe the creature, not the forest.</p><p class="lab" style="margin-top:8px">This head only checks “adjective?”. Position vectors, other heads and later layers fix this.</p></div></div>`},
+draw(r){const t=r.querySelectorAll('.tok'),w=M.WM[7];arcs(r,'aa',M.T.slice(0,7).map((_,j)=>({a:t[7],b:t[j],c:[1,2,6].includes(j)?'k':'mut',w:1+w[j]*16,o:.3+w[j]*1.8,lift:30+(7-j)*22,head:false})))},update(r,s,st,c){let an=c&&c.anim&&c.fresh;later(()=>{this.draw(r);if(an){an=false;const o=A.on;A.on=true;drawArcs(r,'aa',{step:110,delay:200,dur:800});A.on=o}});if(c&&c.anim&&s===0&&c.fresh)growBars(r.querySelector('#ab'),{delay:1300,step:70})}};
+
+function headPat(h){return M.T.map((_,i)=>{let row=M.T.map((_,j)=>j>i?0:.02);if(h===1){if(i===0)row[0]=1;else row[i-1]=.85}else{const tgt=i===4?3:i===7?5:i===6?5:i;row[tgt]=.8}const s=row.reduce((a,b)=>a+b,0);return row.map(x=>x/s)})}
+SC.heads={mount(r){const pats=[M.WM,headPat(1),headPat(2)],names=['adjective → noun','previous token','verb → subject'];r.innerHTML=`
+<div class="ab" style="left:0;top:0;display:flex;gap:22px">${pats.map((P,h)=>`<div class="hg" data-in="${h?1:0}"><p class="lab" style="margin-bottom:16px">head ${h+1}: ${names[h]}</p>${grid(M.T,M.T,(i,j)=>`<div class="c ${j>i?'m':''}" style="background:${j>i?'#1a1214':''}">${j>i?'':dotCell(P[i][j],false).replace(/8\+/,'')}</div>`,{cw:33,ch:33,lw:76,hh:70,style:'font-size:14px'}).replace(/class="h"/g,'class="h" style="writing-mode:vertical-rl;transform:rotate(180deg);height:70px;font-size:14px"')}<p style="margin-top:12px"><span class="pin">${['creature ← fluffy, blue','each token ← the one before','roamed ← creature'][h]}</span></p></div>`).join('')}</div>
+<div class="ab" data-in="1" style="left:0;top:420px;width:1110px"><p class="mid">E′ = E + Δ<sub>1</sub> + Δ<sub>2</sub> + … + Δ<sub>96</sub></p><p class="sm" style="margin-top:14px">Each head: its own W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub> → its own pattern → its own Δ. All run in parallel; all Δs are added.</p><p class="lab" style="margin-top:12px">GPT-3: 96 heads in every layer. Patterns above are illustrative of kinds found in trained models.</p></div>`;
+r.querySelectorAll('.grid .c i').forEach(i=>{const w=parseFloat(i.style.width);i.style.width=i.style.height=Math.max(3,w*.55)+'px'})},
+update(r,s,st,c){if(c&&c.anim&&s===1&&c.prev===0){const g=r.querySelectorAll('.hg');[1,2].forEach(h=>{g[h].style.transitionDelay='0ms';A.fly(g[h],g[0],{keepSize:true,delay:(h-1)*200,dur:900,kf:{opacity:.4}})})}}};
+
+SC.cost={mount(r){r.innerHTML=`
+<canvas id="cc" width="520" height="520" class="ab" style="left:0;top:20px;width:520px;height:520px"></canvas>
+<div class="ab" style="left:580px;top:20px;width:530px"><p class="lab">context size n (tokens)</p><p class="big" id="cn" style="margin-top:6px"></p>
+<input id="cs" type="range" min="3" max="17" step="1" value="11" style="width:500px;margin-top:10px">
+<p class="lab" style="margin-top:30px">attention grid: n × n scores</p><p class="mid" id="cg" style="margin-top:6px"></p>
+<p class="lab" style="margin-top:24px">× 96 heads × 96 layers (GPT-3)</p><p class="mid" id="ct" style="margin-top:6px"></p>
+<p class="sm mut" style="margin-top:30px">Double the context → 4× the grid. This is why context windows are expensive.</p></div>`;const cv=r.querySelector('#cc'),x=cv.getContext('2d'),sl=r.querySelector('#cs');const upd=()=>{const n=2**+sl.value;r.querySelector('#cn').textContent=comma(n);r.querySelector('#cg').textContent=comma(n*n);r.querySelector('#ct').textContent=comma(n*n*96*96);x.clearRect(0,0,520,520);const m=Math.min(n,64),c=520/m;for(let i=0;i<m;i++)for(let j=0;j<=i;j++){x.fillStyle=`rgba(236,235,231,${.12+.5*Math.random()*Math.random()})`;x.fillRect(j*c+(c>4?1:0),i*c+(c>4?1:0),c-(c>4?2:0),c-(c>4?2:0))}if(n>64){x.fillStyle='#9aa1ad';x.font='18px Inter';x.fillText(`showing 64 × 64 of ${comma(n)} × ${comma(n)}`,8,512)}};sl.oninput=upd;r._upd=upd;upd()},
+update(r,s,st,c){if(c&&c.anim&&c.fresh){const sl=r.querySelector('#cs');A.tween(t=>{sl.value=t>=1?11:Math.round(3+8*t);r._upd()},{delay:600,dur:2400,linear:true})}}};
+
+SC.layers={mount(r){const blk=(t,c)=>`<div class="card" style="width:170px;text-align:center;padding:14px 10px;border-color:${c}"><p class="sm">${t}</p></div>`;const plus='<span class="mid mut pl" style="border-radius:6px;padding:0 4px">+</span>';r.innerHTML=`
+<div class="ab" id="lrow" style="left:0;top:20px;display:flex;align-items:center;gap:14px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">E(creature)</p>${vec(M.E[3],{show:5})}</div><span class="mut">→</span>
+${blk('Attention','var(--q)')}${plus}<span class="mut">→</span>${blk('MLP','var(--line)')}${plus}<span class="mut">→</span>
+<div data-in="1" style="display:flex;align-items:center;gap:14px">${blk('Attention','var(--q)')}${plus}<span class="mut">→</span>${blk('MLP','var(--line)')}<span class="mid mut">⋯</span></div></div>
+<p class="ab lab" data-in="1" style="left:0;top:270px;width:1100px">One layer = attention + MLP. GPT-3 stacks 96 layers, each with its own weights.</p>
+<div class="ab" data-in="2" style="left:0;top:340px;width:1110px"><p class="sm">The “+” is important: each block <b>adds</b> its output to the vector (a residual connection). The vector is refined, never replaced.</p><p class="sm" style="margin-top:20px">Early layers: local, word-level information. Later layers: more abstract context (who did what, tone, topic).</p></div>
+<div class="ab" data-in="3" style="left:0;top:560px;display:flex;align-items:center;gap:18px"><span class="lab">after layer 1</span>${vec(add(M.E[3],M.delta),{show:5,cls:'q'})}<span class="lab" style="margin-left:24px">after layer 96</span>${vec(randVec(990,9,1.6),{show:5,cls:'q'})}<span class="lab" style="margin-left:24px;width:300px">same size at every layer: 12,288 numbers per token</span></div>`},
+update(r,s,st,c){if(!c||!c.anim||s!==2||c.prev!==1)return;const row=r.querySelector('#lrow'),v0=row.querySelector('.vec');const R0=pos(v0,r);const pls=[...row.querySelectorAll('.pl')];const xs=[R0.x,...pls.map(p=>{const q=pos(p,r);return q.x+q.w/2-R0.w/2})];const cl=v0.cloneNode(true);cl.style.position='absolute';cl.style.left=R0.x+'px';cl.style.top=(R0.y+R0.h+18)+'px';cl.style.zIndex=5;cl.style.color='var(--q)';r.appendChild(cl);
+A.tween(t=>{if(t>=1){cl.remove();return}const seg=t*(xs.length-1+.6);const k=Math.min(xs.length-1,Math.floor(seg)),f=Math.min(1,(seg-k)*1.6);const x=k>=xs.length-1?xs[k]:xs[k]+(xs[k+1]-xs[k])*f;cl.style.left=x+'px';const at=f>=1&&k<xs.length-1?k+1:k;if(at!==cl._k){cl._k=at;const tmp=document.createElement('div');tmp.innerHTML=vec(at?randVec(990+at*7,9,1.2+at*.15):M.E[3],{show:5});cl.innerHTML=tmp.firstElementChild.innerHTML;if(at>0)A.flash(pls[at-1],'rgba(139,200,106,.55)',{dur:700})}},{delay:300,dur:4000,linear:true})}};
+
+SC.mlp={mount(r){const h=randVec(931,9,1.4);r.innerHTML=`
+<div class="ab" id="mrow" style="left:0;top:0;display:flex;align-items:center;gap:18px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">vector (12,288)</p>${vec(M.Eafter,{show:5})}</div><span class="mut">→</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">W<sub>up</sub>: ×4 wider</p>${vec(h,{show:5})}<p class="lab" style="margin-top:6px">49,152</p></div><span class="mut">→</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">ReLU / GELU</p>${vec(h.map(x=>Math.max(0,x)),{show:5,cls:'k'})}<p class="lab" style="margin-top:6px">negatives → 0</p></div><span class="mut">→</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">W<sub>down</sub></p>${vec(randVec(932,9,.5),{show:5,cls:'v'})}<p class="lab" style="margin-top:6px">12,288</p></div><span class="mid mut">+</span><span class="lab">added back</span></div>
+<p class="ab sm" data-in="0" style="left:0;top:330px;width:1100px">A two-layer fully connected network, applied to each token’s vector <b>separately</b>. No communication between tokens here; that was attention’s job.</p>
+<div class="ab card" data-in="1" style="left:0;top:430px;width:1110px"><p class="sm">Example from 3Blue1Brown: one row of W<sub>up</sub> lines up with the direction “Michael + Jordan”. Its neuron turns on, and the matching column of W<sub>down</sub> adds the direction “basketball”.</p><p class="lab" style="margin-top:8px">So MLPs are a likely place where facts are stored. Real neurons are rarely this clean.</p></div>
+<p class="ab lab" data-in="2" style="left:0;top:620px;width:1100px">Size: 2 × 12,288 × 49,152 ≈ 1.2 billion weights per layer, about two thirds of GPT-3’s 175 billion.</p>`},update(r,s,st,c){if(c&&c.anim&&c.fresh)A.each(r.querySelector('#mrow').children,{opacity:0,transform:'translateX(-14px)'},{delay:200,dur:450},160)}};
+
+SC.unembed={mount(r){r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:0;display:flex;align-items:center;gap:22px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">W<sub>U</sub> (50,257 × 12,288)</p>${mat(951,{rows:5,cols:7,s:.9,cls:'mm'})}</div>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">last vector, “is”</p>${vec(randVec(952,9,1.3))}</div><span class="mid">=</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">logits (50,257)</p>${vec(M.L.concat([-3.1]),{show:5,cls:'mo'})}</div>
+<div style="display:flex;align-items:center;gap:16px"><span class="mut">softmax →</span><div id="ub" style="width:440px">${bars(M.nextWords.slice(0,4).map((x,i)=>({w:x[0],p:M.P[i],top:!i})),{max:M.P[0]})}</div></div></div>
+<div class="ab" data-in="0" data-out="1" style="left:0;top:330px;display:flex;gap:12px"><span class="pin">W<sub>U</sub>: one row per vocabulary token</span><span class="pin">only the last position predicts the next token</span></div>
+<div class="ab" id="u2" data-in="1" data-out="2" style="left:0;top:0;width:1110px;display:grid;grid-template-columns:1fr 1fr;gap:26px">
+<div class="card" style="border-color:var(--q)"><p class="lab">softmax inside attention</p><p class="sm" style="margin-top:8px">over <b>positions</b>: 8 weights per token, “how much to take from each earlier token”.</p><p class="lab" style="margin-top:10px">Used to mix value vectors. Never picks a word.</p><div style="margin-top:18px;transform:scale(.8);transform-origin:0 0;width:125%">${bars(M.T.slice(0,4).map((t,i)=>({w:t,p:M.WM[3][i],top:[1,2].includes(i)})),{max:1})}</div></div>
+<div class="card" style="border-color:var(--k)"><p class="lab">softmax at the output</p><p class="sm" style="margin-top:8px">over the <b>vocabulary</b>: 50,257 probabilities, “what comes next”.</p><p class="lab" style="margin-top:10px">This is where the next token is chosen.</p><div style="margin-top:18px;transform:scale(.8);transform-origin:0 0;width:125%">${bars(M.nextWords.slice(0,4).map((x,i)=>({w:x[0],p:M.P[i],top:!i})),{max:1})}</div></div></div>
+<div class="ab" data-in="2" style="left:0;top:0;width:1110px;display:grid;grid-template-columns:1fr 1fr;gap:26px">
+<div class="card"><p class="lab">greedy</p><p class="sm" style="margin-top:8px">always take the top token: Astana (70%). Deterministic, often repetitive in long texts.</p></div>
+<div class="card"><p class="lab">sampling (with temperature)</p><p class="sm" style="margin-top:8px">draw by probability: Astana 70%, Nur-Sultan 16%, Almaty 9%… More varied text.</p></div></div>`},update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh)sweep(r.querySelector('.mm'),r.querySelector('.mo'),{delay:300,col:'rgba(242,200,91,.4)'});if(s===0&&c.fresh)growBars(r.querySelector('#ub'),{delay:1900});if(s===1)r.querySelectorAll('#u2 .bars').forEach((b,k)=>growBars(b,{delay:400+k*500}))}};
+
+function rectSvg(x,y,w,h,col,lab,sub,id){return`<rect ${id?`id="${id}"`:''} x="${x}" y="${y}" width="${w}" height="${h}" fill="${col}" fill-opacity=".12" stroke="${col}" stroke-width="2" rx="3"/><text x="${x+w/2}" y="${y+h/2}" text-anchor="middle" fill="${col}" font-size="24">${lab}</text>${sub?`<text x="${x+w/2}" y="${y+h/2+28}" text-anchor="middle" fill="var(--mut)" font-size="17" font-family="Inter">${sub}</text>`:''}`}
+SC.lowrank={mount(r){const S=360,t=Math.max(6,S*128/12288);r.innerHTML=`
+<svg class="ab" width="1120" height="560" style="left:0;top:0">
+<g class="rv" data-in="0">${rectSvg(0,20,S,S,'var(--warn)','full value matrix','12,288 × 12,288')}<text x="0" y="${S+60}" fill="var(--ink)" font-size="26">150,994,944 weights per head</text></g>
+<g class="rv" data-in="1"><text x="${S+40}" y="${20+S/2}" fill="var(--mut)" font-size="40">=</text>
+${rectSvg(S+100,20,t+2,S,'var(--v)','','','lu')}<text class="lt" x="${S+100+t/2}" y="${S+50}" text-anchor="middle" fill="var(--v)" font-size="20">W↑ (12,288 × 128)</text>
+<text class="lt" x="${S+130}" y="${20+S/2}" fill="var(--mut)" font-size="34">·</text>
+${rectSvg(S+160,20+S/2-t/2,S,t+2,'var(--v)','','','ld')}<text class="lt" x="${S+160+S/2}" y="${20+S/2-24}" text-anchor="middle" fill="var(--v)" font-size="20">W↓ (128 × 12,288)</text>
+<text class="lt" x="${S+100}" y="${S+90}" fill="var(--ink)" font-size="26">2 × 1,572,864 = 3,145,728 weights</text></g></svg>
+<div class="ab" data-in="1" style="left:0;top:470px;width:1110px"><p class="sm">W↓ squeezes the vector down to 128 numbers, W↑ maps them back to 12,288. About 48× fewer weights, same size as W<sub>Q</sub> + W<sub>K</sub>.</p></div>
+<div class="ab" data-in="1" style="left:0;top:580px;width:1110px"><p class="lab">So one head can send at most 128 numbers of information. 96 heads × 128 = 12,288: together they cover the full width. (Papers call W↑ the “output matrix” W<sub>O</sub>.)</p></div>`},
+update(r,s,st,c){if(!c||!c.anim||s!==1||c.prev!==0)return;const S=360,t=Math.max(6,S*128/12288);const big=[0,20,S,S],U=[S+100,20,t+2,S],D=[S+160,20+S/2-t/2,S,t+2];const set=(el,v)=>{['x','y','width','height'].forEach((a,k)=>el.setAttribute(a,v[k]))};const lu=r.querySelector('#lu'),ld=r.querySelector('#ld');A.tween(p=>{set(lu,lerp(big,U,p));set(ld,lerp(big,D,p))},{delay:200,dur:1300});A.each(r.querySelectorAll('.lt'),{opacity:0},{delay:1400,dur:400},80)}};
+
+SC.params={mount(r){const rows=[['Embedding W<sub>E</sub>','12,288 × 50,257','617,558,016'],['Attention (Q, K, V↓, V↑)','4 × 1,572,864 × 96 heads × 96 layers','57,982,058,496'],['MLP (up, down)','2 × 603,979,776 × 96 layers','115,964,116,992'],['Unembedding W<sub>U</sub>','50,257 × 12,288','617,558,016']];r.innerHTML=`
+<div class="ab card" style="left:0;top:0;width:1110px;display:grid;grid-template-columns:360px 1fr 260px;row-gap:16px;font:400 25px var(--serif)">
+<span class="lab">part</span><span class="lab">count</span><span class="lab" style="text-align:right">weights</span>
+${rows.map((x,i)=>`<span class="pr">${x[0]}</span><span class="mut pr">${x[1]}</span><span class="pr" style="text-align:right">${x[2]}</span>`).join('')}
+<span style="border-top:1px solid var(--line);padding-top:10px">total</span><span style="border-top:1px solid var(--line)"></span><span id="ptot" style="text-align:right;border-top:1px solid var(--line);padding-top:10px">175,181,291,520</span></div>
+<p class="ab lab" style="left:0;top:420px;width:1100px">GPT-3, as counted in 3Blue1Brown’s chapter 7 (biases and layer norms left out). Two thirds sit in the MLPs; attention is about one third.</p>`},update(r,s,st,c){if(c&&c.anim&&c.fresh){const pr=[...r.querySelectorAll('.pr')];for(let k=0;k<4;k++)A.each(pr.slice(k*3,k*3+3),{opacity:0,transform:'translateY(10px)'},{delay:300+k*500,dur:400},0);A.count(r.querySelector('#ptot'),0,175181291520,x=>comma(x),{delay:2300,dur:1400})}}};
+
+SC.encdec={mount(r){const box=(x,y,w,h,t,c,sub)=>`<div class="ab card" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-color:${c};display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center"><p class="sm">${t}</p>${sub?`<p class="lab" style="margin-top:6px">${sub}</p>`:''}</div>`;const EN=['the','European','Economic','Area'],FR=['la','zone','économique','européenne'];r.innerHTML=`
+<div data-out="1">${box(0,120,420,200,'Encoder','var(--k)','reads all of the English, no mask')}<p class="ab sm" style="left:0;top:350px">the European Economic Area</p>
+${box(640,120,470,200,'Decoder','var(--q)','writes the French, with a mask')}<p class="ab sm" style="left:640px;top:350px">la zone économique ___</p>
+<p class="ab pin" style="left:0;top:450px">the original 2017 Transformer, built for translation</p></div>
+<div data-in="1">${OV('hal')}
+<div class="ab" id="hen" style="left:0;top:40px;display:flex;gap:16px;align-items:center"><span class="lab" style="width:190px">encoder (English)<br><span class="k">keys, values</span></span>${EN.map(w=>`<span class="tok k">${w}</span>`).join('')}</div>
+<div class="ab" id="hfr" style="left:0;top:250px;display:flex;gap:16px;align-items:center"><span class="lab" style="width:190px">decoder (French)<br><span class="q">queries</span></span>${FR.map(w=>`<span class="tok q">${w}</span>`).join('')}</div>
+<div class="ab" style="left:0;top:360px;display:flex;flex-direction:column;gap:10px;align-items:flex-start"><span class="pin q"><b>cross-attention</b>: each French word asks, the English words answer</span><span class="pin k">the lines cross: it learned the word-order flip by itself</span><span class="pin">same formula as today · this idea started in 2014 with RNN translators · GPT keeps only the decoder</span></div></div>`},
+update(r,s,st,c){const fr=[...r.querySelectorAll('#hfr .tok')],en=[...r.querySelectorAll('#hen .tok')],AL=[0,3,2,1];let an=c&&c.anim&&s===1&&c.prev===0;later(()=>{if(s>=1){links(r,'hal',fr.map((t,i)=>({a:t,b:en[AL[i]],c:'var(--q)',w:3})));if(an){an=false;const o=A.on;A.on=true;fr.forEach((t,i)=>A.from(t,{opacity:0,transform:'translateY(10px)'},{delay:400+i*900,dur:400}));const svg=r.querySelector('#hal');A.draw(svg.querySelectorAll('line'),{delay:800,step:900,dur:600});A.each(svg.querySelectorAll('polygon'),{opacity:0},{delay:1300,dur:250},900);AL.forEach((e,i)=>A.flash(en[e],'rgba(242,200,91,.5)',{delay:1300+i*900,dur:700}));A.on=o}}else r.querySelector('#hal').innerHTML=''});
+if(c&&c.anim&&s===0&&c.fresh)A.each(r.querySelectorAll('.card'),{opacity:0,transform:'translateY(12px)'},{delay:200,dur:450},300)}};
+
+SC.family={mount(r){const C=[['BERT · 2018','encoder only','No mask: every token sees both sides. Trained to fill in blanks: “The capital of [MASK] is Astana.” Used for search, classification.','var(--k)'],['GPT · 2018 →','decoder only','Causal mask, next-token prediction. What we built today. ChatGPT, Claude, Llama.','var(--q)'],['ViT · 2020','encoder on images','Cut an image into 16×16-pixel patches; each patch is a token. Same attention.','var(--v)']];r.innerHTML=`<div class="ab" style="left:0;top:20px;width:1110px;display:grid;grid-template-columns:repeat(3,1fr);gap:24px">${C.map((c,i)=>`<div class="card fc" style="border-color:${c[3]};min-height:380px"><p class="mid">${c[0]}</p><p class="lab" style="margin-top:6px">${c[1]}</p><p class="sm" style="margin-top:20px">${c[2]}</p></div>`).join('')}</div>`},update(r,s,st,c){if(c&&c.anim&&c.fresh)A.each(r.querySelectorAll('.fc'),{opacity:0,transform:'translateY(16px)'},{delay:200,dur:500},450)}};
+
+SC.itdemo={mount(r){r.innerHTML=`<svg id="it" class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none"></svg>
+<div class="ab" id="s1" style="left:0;top:130px">${toks('The animal didn’t cross the street because it was too tired'.split(' ').map(w=>({w,c:w==='it'?'q':''})),{style:'gap:8px'})}</div>
+<div class="ab" id="s2" data-in="1" style="left:0;top:430px">${toks('The animal didn’t cross the street because it was too wide'.split(' ').map(w=>({w,c:w==='it'?'q':''})),{style:'gap:8px'})}</div>
+<p class="ab lab" data-in="1" style="left:0;top:600px;width:1100px">Illustrative: one head in a later layer. Earlier layers already mixed “tired” or “wide” into nearby vectors, so “it” finds a different match.</p>`},
+draw(r){const mk=(id,strong)=>{const t=r.querySelectorAll('#'+id+' .tok');const it=[...t].findIndex(e=>e.textContent==='it');const P=[];t.forEach((e,j)=>{if(j>=it)return;const w=j===strong?.62:.05;P.push({a:t[it],b:e,c:j===strong?'k':'mut',w:1+w*12,o:.3+w,lift:30+(it-j)*20,head:false})});return P};const s=+(r.dataset.s||0);const a1=mk('s1',1);r._n1=a1.length;arcs(r,'it',a1.concat(s>=1?mk('s2',5):[]))},update(r,s,st,c){r.dataset.s=s;let an=c&&c.anim&&((c.fresh&&s===0)||(s===1&&c.prev===0));later(()=>{this.draw(r);if(an){an=false;const o=A.on;A.on=true;const ps=[...r.querySelectorAll('#it path')];A.draw(s===0?ps:ps.slice(r._n1),{step:90,delay:200,dur:800,width:true});A.on=o}})}};
+
+SC.next={mount(r){const L=[['3Blue1Brown, Deep Learning ch. 5–7','“Transformers”, “Attention in transformers”, “How might LLMs store facts”: the visual basis of today.'],['Jay Alammar, The Illustrated Transformer','Encoder–decoder in pictures.'],['Vaswani et al. (2017), Attention Is All You Need','Section 3.2: the formula we derived.'],['Andrej Karpathy, Let’s build GPT (+ nanoGPT)','Write a small GPT in PyTorch in about two hours.']];r.innerHTML=`<div class="ab" style="left:0;top:10px;width:1110px;display:flex;flex-direction:column;gap:18px">${L.map((x,i)=>`<div class="card"><p class="sm">${x[0]}</p><p class="lab" style="margin-top:6px">${x[1]}</p></div>`).join('')}</div>`}};
+
+function crPath(f){let d='';const N=120;for(let k=0;k<=N;k++){const a=k/N*2*Math.PI;const rr=36.5+f*4.2*Math.pow(Math.abs(Math.sin(a*11)),.6);const x=50+rr*Math.cos(a),y=60+rr*.93*Math.sin(a);d+=(k?'L':'M')+x.toFixed(1)+' '+y.toFixed(1)}return d+'Z'}
+function creature(o={}){const s=o.size??110,f=o.fluffy?1:0,col=o.col??'#7d8491',lk=o.look??[1.5,0];return`<svg class="cr" ${o.id?`id="${o.id}"`:''} viewBox="0 0 100 112" width="${s}" height="${(s*1.12).toFixed(0)}" style="overflow:visible;display:block">
+<ellipse class="crf" cx="38" cy="102" rx="9" ry="4.5" fill="${col}" style="filter:brightness(.7)"/><ellipse class="crf" cx="62" cy="102" rx="9" ry="4.5" fill="${col}" style="filter:brightness(.7)"/>
+<path class="crb" d="${crPath(f)}" fill="${col}"/>
+<ellipse cx="39" cy="52" rx="9" ry="10.5" fill="#f4f3ef"/><ellipse cx="61" cy="52" rx="9" ry="10.5" fill="#f4f3ef"/>
+<circle cx="${40+lk[0]}" cy="${53+lk[1]}" r="4.6" fill="#15181e"/><circle cx="${62+lk[0]}" cy="${53+lk[1]}" r="4.6" fill="#15181e"/>
+<path class="crm" d="${o.happy?'M40 71 Q50 81 60 71':'M43 74 Q50 77 57 74'}" stroke="#15181e" stroke-width="2.6" fill="none" stroke-linecap="round"/></svg>`}
+function hex2(c){return[1,3,5].map(i=>parseInt(c.slice(i,i+2),16))}
+function mixCol(a,b,t){const A=hex2(a),B=hex2(b);return'#'+A.map((x,i)=>Math.round(x+(B[i]-x)*t).toString(16).padStart(2,'0')).join('')}
+function crSet(svg,f,col){if(!svg)return;svg.querySelector('.crb').setAttribute('d',crPath(f));svg.querySelectorAll('.crb,.crf').forEach(e=>e.setAttribute('fill',col))}
+function crMorph(svg,f0,f1,c0,c1,o){if(!svg)return;A.tween(t=>crSet(svg,f0+(f1-f0)*t,mixCol(c0,c1,t)),o)}
+function crMood(svg,happy){if(svg)svg.querySelector('.crm').setAttribute('d',happy?'M40 71 Q50 81 60 71':'M43 74 Q50 77 57 74')}
+const OV=id=>`<svg id="${id}" class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none;overflow:visible"></svg>`;
+function links(r,id,pairs){const svg=r.querySelector('#'+id);if(!svg)return;let h='';pairs.forEach(p=>{if(!p.a||!p.b)return;const A_=pos(p.a,r),B=pos(p.b,r);let x1,y1,x2,y2;if((p.side||'v')==='v'){x1=A_.x+A_.w*(p.ax??.5);y1=A_.y+A_.h+6;x2=B.x+B.w*(p.bx??.5);y2=B.y-6;if(y2<y1){y1=A_.y-6;y2=B.y+B.h+6}}else{x1=A_.x+A_.w+8;y1=A_.y+A_.h*(p.ay??.5);x2=B.x-8;y2=B.y+B.h*(p.by??.5);if(x2<x1){x1=A_.x-8;x2=B.x+B.w+8}}h+=arrowSvg(x1,y1,x2,y2,p.c||'var(--mut)',p.w||2.5)});svg.innerHTML=h}
+function drawLinks(r,id,o={}){const svg=r.querySelector('#'+id);if(!svg||!A.on)return;A.draw(svg.querySelectorAll('line'),{delay:o.delay??0,dur:o.dur??500,step:o.step??80});A.each(svg.querySelectorAll('polygon'),{opacity:0},{delay:(o.delay??0)+(o.dur??500)-100,dur:250},o.step??80)}
+function pinAt(r,el,tok,dy=10){const p=pos(tok,r);el.style.left=Math.max(0,p.x+p.w/2-el.offsetWidth/2)+'px';el.style.top=(p.y+p.h+dy)+'px'}
+
+/* ---------- next token + generation ---------- */
+const NT=[{ctx:'The capital of Kazakhstan is',d:M.nextWords.slice(0,6).map((x,i)=>[x[0],M.P[i]]),pick:0,note:'Astana: the most likely of all 50,257 tokens.'},
+{ctx:'Once upon a',d:GEN[0].d,pick:0,note:'“time”: the top token. Append it and run again.'},
+{ctx:'Once upon a time',d:GEN[1].d,pick:2,note:'“in”: sampled, although not the top token.'},
+{ctx:'Once upon a time in',d:GEN[2].d,pick:0,note:'“a”: and so on, one token at a time.'}];
+const NTI=[0,0,1,2,3];
+SC.nexttok={mount(r){r.innerHTML=`<div class="ab big" id="gctx" style="left:0;top:0;width:1110px"></div>
+<div class="ab" style="left:0;top:150px">${stackBox('Transformer',{w:260,h:160})}</div>
+<svg class="ab" width="1120" height="780" style="left:0;top:0;pointer-events:none">${arrowSvg(130,78,130,140)}${arrowSvg(330,280,420,280)}</svg>
+<div class="ab" id="gbars" data-in="1" style="left:440px;top:150px;width:670px"></div>
+<p class="ab sm" id="gnote" data-in="1" style="left:440px;top:400px;width:670px"></p>
+<div class="ab" data-in="4" style="left:440px;top:500px;width:670px;display:flex;gap:18px;align-items:center">${creature({size:78,happy:1})}<div class="bub l">A chatbot runs the same loop: your message + its reply so far → next token.</div></div>`},
+update(r,s,st,c){const g=NT[NTI[Math.min(s,4)]];if(r._k===s)return;const old=r.querySelector('#gw');const oldR=old&&old.textContent.trim()?old.getBoundingClientRect():null;r._k=s;const filled=s>=1;const w=g.ctx.split(' ');const last=w.pop();
+r.querySelector('#gctx').innerHTML=`${w.join(' ')} <span id="glast" style="display:inline-block">${last}</span> <span class="tok blank" style="min-width:150px"><span id="gw" style="display:inline-block">${filled?g.d[g.pick][0]:'&nbsp;'}</span></span>`;
+const gb=r.querySelector('#gbars');gb.innerHTML=bars(g.d.map(([x,p],j)=>({w:x,p,top:j===g.pick})),{max:Math.max(...g.d.map(x=>x[1]))});r.querySelector('#gnote').textContent=g.note;
+if(!c||!c.anim||!filled||c.prev!==s-1)return;if(s>=3&&oldR)A.fly(r.querySelector('#glast'),oldR,{keepSize:true,dur:600});const d0=s>=3?500:200;growBars(gb,{delay:d0,step:80});const pick=gb.querySelectorAll('.bar')[g.pick];A.fly(r.querySelector('#gw'),pick.querySelector('.nm'),{delay:d0+900,dur:750,keepSize:true});A.from(r.querySelector('#gnote'),{opacity:0},{delay:d0+1400,dur:400})}};
+
+/* ---------- long context: RNN vs attention ---------- */
+const SW=['Aliya','grew','up','in','Shymkent','.','…','she','moved','to','Almaty','…','flies','back','home','to','___'];
+const keepAt=t=>t<4?0:Math.exp(-(t-4)*.21);
+SC.story={mount(r){r.innerHTML=`${OV('sa')}
+<div class="ab" data-in="0" data-out="2" style="left:0;top:40px;display:flex;gap:16px;align-items:center">${creature({size:80,id:'scr'})}<div class="bub l">Where does Aliya fly back to?</div></div>
+<div class="ab" id="srow" style="left:0;top:200px">${toks(SW.map(w=>({w,c:w==='___'?'blank':'',a:'style="font-size:23px;padding:7px 8px 9px;min-width:0"'})),{style:'gap:6px;flex-wrap:nowrap'})}</div>
+<span class="ab pin k" id="tclue" data-in="1" data-out="2">↑ the clue, ~30 tokens back</span><span class="ab pin warn" id="ttrap" data-in="1" data-out="2">↑ a trap: more recent</span>
+<span class="ab pin warn" data-in="3" data-out="4" style="left:0;top:262px">③ one token at a time: no parallel work</span>
+<div class="ab" data-in="2" data-out="4" style="left:0;top:330px;width:1110px;display:flex;gap:70px;align-items:flex-start">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">RNN hidden state h</p><div id="rvec"></div><p data-in="3" data-out="4"><span class="pin warn" style="display:inline-block;margin-top:12px">① fixed size: 512 numbers</span></p></div>
+<div style="width:560px;margin-top:40px"><p class="lab">how much of “Shymkent” is still in h</p><div style="margin-top:12px;height:30px;background:#1b1f27;border-radius:4px;overflow:hidden"><div id="rkeep" style="height:100%;background:var(--k)"></div></div><p class="mid" id="rpc" style="margin-top:10px"></p><p data-in="3" data-out="4"><span class="pin warn" style="display:inline-block;margin-top:6px">② fades a little with every token</span></p><p class="lab" style="margin-top:14px">h<sub>t</sub> = tanh(W<sub>h</sub> h<sub>t−1</sub> + W<sub>x</sub> x<sub>t</sub>), illustrative numbers</p></div></div>
+<p class="ab sm" data-in="4" style="left:0;top:330px;width:1100px"><b>Attention</b>: the blank looks directly at every earlier word and decides how much each one matters.</p>
+<p class="ab pin" data-in="4" style="left:0;top:420px">2014: attention added to RNN translators → 2017: “Attention Is All You Need” drops the RNN = the <span class="q">Transformer</span></p>`},
+rnn(r,t){r.querySelectorAll('#srow .tok').forEach((e,i)=>{e.style.opacity=i<=t?1:.35;e.style.outline=i===t?'2px solid var(--ink)':'none'});const k=keepAt(t);r.querySelector('#rkeep').style.width=(k*100)+'%';r.querySelector('#rpc').textContent=Math.round(k*100)+'%';if(r._rt!==t){r._rt=t;r.querySelector('#rvec').innerHTML=vec(randVec(70+t,9,.6).map(Math.tanh),{d:2})}},
+update(r,s,st,c){const ts=[...r.querySelectorAll('#srow .tok')];const bl=ts[16];bl.innerHTML=s===1?'<span id="sans" style="display:inline-block">Shymkent</span>':'___';ts[4].classList.toggle('k',s>=1);ts[10].classList.toggle('w',s===1);
+if(s===2||s===3){if(c&&c.anim&&s===2&&c.prev===1)A.tween(p=>this.rnn(r,Math.min(16,Math.floor(p*17))),{dur:4200,linear:true,delay:300});else this.rnn(r,16)}else ts.forEach(e=>{e.style.opacity=1;e.style.outline='none'});
+let an=c&&c.anim;later(()=>{pinAt(r,r.querySelector('#tclue'),ts[4]);pinAt(r,r.querySelector('#ttrap'),ts[10]);if(s===4){const P=[];ts.forEach((t,i)=>{if(i===16||SW[i]==='…')return;const w=IA[i]??.012;P.push({a:bl,b:t,w:1+w*14,o:.35+Math.min(.65,w*1.4),c:i===4?'k':'mut',lift:30+Math.abs(i-16)*9,head:false})});P.sort((x,y)=>x.w-y.w);arcs(r,'sa',P);if(an&&c.prev===3){an=false;const o=A.on;A.on=true;drawArcs(r,'sa',{step:70,delay:200,dur:800});A.on=o}}else r.querySelector('#sa').innerHTML='';if(an&&s===1&&c.prev===0){an=false;const o=A.on;A.on=true;A.fly(r.querySelector('#sans'),ts[4],{dur:900});A.on=o}})}};
+
+/* ---------- inside at a glance ---------- */
+SC.glance={mount(r){const tk=['The',' capital',' of',' Kazakh','stan',' is'];const ar=d=>`<span style="font:300 54px var(--sans);color:var(--mut);line-height:1">${d}</span>`;
+const slab=(n,h,lab)=>`<div class="slab" style="display:flex;gap:4px;height:${h}px"><div style="flex:1;border:1.5px solid var(--q);background:rgba(92,200,230,.10);border-radius:5px;display:flex;align-items:center;justify-content:center;font:500 17px var(--sans);color:var(--q)">${lab?'Attention':''}</div><div style="flex:1;border:1.5px solid #4a5160;background:#1b1f27;border-radius:5px;display:flex;align-items:center;justify-content:center;font:500 17px var(--sans);color:var(--mut)">${lab?'MLP':''}</div><span class="lab" style="width:86px;align-self:center;padding-left:8px">${n}</span></div>`;
+let thin='';for(let k=0;k<7;k++)thin+=slab('',13,0);
+r.innerHTML=`
+<div class="ab" id="gpb" data-in="2" style="left:0;top:20px;width:560px"><p class="lab" style="margin:0 0 10px 184px">probability of each next token</p>${bars(M.nextWords.slice(0,4).map((x,i)=>({w:x[0],p:M.P[i],top:i===0})),{max:M.P[0]})}</div>
+<div class="ab" data-in="2" style="left:580px;top:50px">${ar('←')}</div>
+<div class="ab" id="tower" data-in="1" style="left:650px;top:10px;width:460px;display:flex;flex-direction:column;gap:6px">
+${slab('layer 96',44,1)}${thin}<div class="lab" style="text-align:center;width:370px;line-height:1">⋮</div>${thin}${slab('layer 2',44,1)}${slab('layer 1',44,1)}
+<p style="margin-top:8px"><span class="pin">96 layers, each with its own weights</span></p></div>
+<div class="ab" data-in="1" style="left:580px;top:330px">${ar('→')}</div>
+<p class="ab pin" style="left:0;top:220px">text → tokens → vectors</p>
+<div class="ab" id="gcols" style="left:0;top:270px;display:flex;gap:14px">${tk.map((t,i)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px"><span class="tok gt" style="font-size:22px;white-space:pre">${t.replace(' ','␣')}</span><span class="gar" style="font:400 26px var(--sans);color:var(--mut);line-height:1">↓</span>${vec(randVec(90+i,8,2.2),{show:5})}</div>`).join('')}</div>
+<p class="ab lab" style="left:0;top:560px">12,288 numbers per token in GPT-3</p>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh){const ts=r.querySelectorAll('.gt');r.querySelectorAll('#gcols .vec').forEach((v,k)=>A.fly(v,ts[k],{delay:500+k*90,dur:750,kf:{opacity:.3}}));A.each(r.querySelectorAll('.gar'),{opacity:0},{delay:400,dur:400},90)}
+if(s===1&&c.prev===0){const sl=[...r.querySelectorAll('#tower .slab')].reverse();sl.forEach((e,k)=>{A.from(e,{opacity:0,transform:'translateY(14px)'},{delay:200+k*70,dur:350});e.querySelectorAll('div').forEach(d=>A.flash(d,'rgba(236,235,231,.45)',{delay:1600+k*90,dur:450}))})}
+if(s===2&&c.prev===1)growBars(r.querySelector('#gpb'),{delay:400})}};
+
+/* ---------- embedding space + directions (one 3D scene) ---------- */
+SC.space2={mount(r){r.innerHTML=`<p class="ab mid" id="scap" style="left:0;top:0;width:1110px"></p><svg class="ab" id="sp2" width="1120" height="640" style="left:0;top:60px"></svg><p class="ab lab" style="left:0;top:700px">3-D picture of a 12,288-D space, illustrative. Drag to rotate.</p>`;
+const it=Object.entries(WORDS).map(([w,v])=>({id:'w_'+w,v,col:WCOL[w],label:w,w:2.5}));['man','woman','king','queen'].forEach(w=>it.push({id:w,v:DIRW[w],label:w,col:w==='queen'?'var(--q)':'var(--ink)',w:2.5}));it.push({id:'d1',from:DIRW.man,v:DIRW.woman,col:'var(--warn)',w:3,dash:1});it.push({id:'d2',from:DIRW.king,v:DIRW.queen,col:'var(--warn)',w:3,dash:1});
+[['Kazakhstan','Astana'],['Japan','Tokyo'],['France','Paris']].forEach(([a,b])=>{it.push({id:'c_'+a,v:DIRW[a],label:a,col:'var(--mut)',w:2});it.push({id:'c_'+b,v:DIRW[b],label:b,col:'var(--k)',w:2});it.push({id:a+'>',from:DIRW[a],v:DIRW[b],col:'var(--v)',w:3,dash:1})});r._s=space3d(r.querySelector('#sp2'),{items:it,scale:200,show:[],dy:70})},
+update(r,s,st,c){const G=[['cat','dog','creature'],['Almaty','Astana','Shymkent'],['blue','green','roamed','walked']].map(g=>g.map(w=>'w_'+w));const caps=['c_Kazakhstan','c_Astana','c_Japan','c_Tokyo','c_France','c_Paris','Kazakhstan>','Japan>','France>'];
+const sets=[G.flat(),['man','woman','king'],['man','woman','king','d1'],['man','woman','king','queen','d1','d2'],caps];const S=r._s;S.set(sets[Math.min(s,4)]);
+r.querySelector('#scap').innerHTML=['Similar meaning → nearby. Nobody labelled these groups.','Directions can carry meaning too.','<span class="warn">woman − man</span> is itself a vector','king + (<span class="warn">woman − man</span>) ≈ <span class="q">queen</span>','country → capital: the <span class="v">same shift</span> each time'][Math.min(s,4)];
+const q=S.item('queen'),d2=S.item('d2');q.op=1;d2.from=DIRW.king;d2.v=DIRW.queen;if(!c||!c.anim)return;
+if(s===0&&c.fresh)G.forEach((g,k)=>grow3d(S,g,{delay:300+k*700}));if(s===1)grow3d(S,['man','woman','king']);if(s===2)grow3d(S,['d1'],{dur:900});
+if(s===3){A.tween(t=>{d2.from=lerp(DIRW.man,DIRW.king,t);d2.v=lerp(DIRW.woman,DIRW.queen,t)},{dur:1300,delay:200});A.tween(t=>{q.op=t},{delay:1400,dur:500});grow3d(S,['queen'],{delay:1400,dur:600})}
+if(s===4){grow3d(S,caps.slice(0,6),{step:80});grow3d(S,caps.slice(6),{delay:900,step:350,dur:700})}}};
+
+/* ---------- position ---------- */
+SC.position2={mount(r){const P2=randVec(612,9,.35);const row=ws=>toks(ws.map(w=>({w})),{style:'gap:8px'});r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:20px;width:1110px;display:flex;align-items:center;gap:40px">
+<div style="display:flex;flex-direction:column;gap:26px">${row(['dog','bites','man'])}${row(['man','bites','dog'])}</div><span style="font:300 54px var(--sans);color:var(--mut)">→</span>
+<div><p class="lab" style="margin-bottom:8px">the same three vectors for both</p><div style="display:flex;gap:16px">${['dog','bites','man'].map((w,i)=>`<div style="text-align:center"><p class="lab">E(${w})</p>${vec(randVec(701+i,9,1.4),{show:5})}</div>`).join('')}</div></div></div>
+<p class="ab pin warn" data-in="0" data-out="1" style="left:0;top:330px">same three vectors: the model can’t tell the order</p>
+${OV('plk')}<div class="ab" data-in="1" style="left:0;top:0;display:flex;gap:10px">${M.T.map((w,i)=>`<div style="text-align:center"><span class="tok ${i===2?'q':''}">${w}</span><p class="lab pidx" style="margin-top:6px">${i}</p></div>`).join('')}</div>
+<div class="ab" data-in="1" data-out="2" style="left:0;top:150px">${colsMat(['0','1','2','⋯','2,047'],613,2,{id:'wpm',cw:84,hv:P2,s:.35,d:2})}</div>
+<svg class="ab" data-in="1" data-out="2" width="1120" height="780" style="left:0;top:0;pointer-events:none">${arrowSvg(500,300,600,300,'var(--k)')}</svg>
+<div class="ab" data-in="1" data-out="2" style="left:630px;top:130px;text-align:center"><p class="lab" style="margin-bottom:8px">P(2)</p>${vec(P2,{d:2,cls:'k',id:'pv2'})}</div>
+<div class="ab" data-in="1" data-out="2" style="left:0;top:470px;display:flex;gap:10px;flex-wrap:wrap;width:1110px"><span class="pin k">position number = which column of W<sub>P</sub> to take</span><span class="pin">W<sub>P</sub> is learned like W<sub>E</sub>: 2,048 positions × 12,288 in GPT-3</span></div>
+<div class="ab" data-in="2" style="left:0;top:140px;display:flex;align-items:center;gap:26px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">E(blue)</p>${vec(M.E[2])}</div><span class="mid">+</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">P(2): position 2</p>${vec(P2,{d:2,cls:'k'})}</div><span class="mid">=</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">input vector</p>${vec(add(M.E[2],P2),{cls:'q',id:'pin'})}</div>
+<div style="margin-left:30px;display:flex;flex-direction:column;gap:12px"><span class="pin">“blue” at position 7 → P(7) → a different input</span></div></div>`;r.querySelectorAll('#wpm .hc').forEach(e=>{e.style.color='var(--k)';e.style.background='rgba(242,200,91,.14)'});const h=r.querySelector('#wpm').parentElement.querySelectorAll('.chd')[2];h.style.color='var(--k)'},
+update(r,s,st,c){let an=c&&c.anim&&s===1&&c.prev===0;r.querySelectorAll('.pidx').forEach((e,k)=>e.style.color=s>=1&&k===2?'var(--k)':'');later(()=>{if(s===1){links(r,'plk',[{a:r.querySelectorAll('.pidx')[2],b:r.querySelectorAll('#wpm')[0].parentElement.querySelectorAll('.chd')[2],c:'var(--k)',w:2.5}]);if(an){an=false;const o=A.on;A.on=true;drawLinks(r,'plk',{delay:400,dur:600});A.on=o}}else r.querySelector('#plk').innerHTML=''});
+if(c&&c.anim&&s===1&&c.prev===0){const cells=[...r.querySelectorAll('#wpm span')];cells.filter((_,k)=>k%5===2&&!_.classList.contains('dots')).forEach(e=>A.flash(e,'rgba(242,200,91,.45)',{delay:1000,dur:700}));A.fly(r.querySelector('#pv2'),cells.filter((_,k)=>k%5===2&&!_.classList.contains('dots')),{delay:1500,dur:900})}
+if(c&&c.anim&&s===2&&c.prev===1){const P2=randVec(612,9,.35);A.from(r.querySelector('#pin'),{opacity:.2},{delay:300,dur:500});A.vcount(r.querySelector('#pin'),M.E[2],add(M.E[2],P2),{delay:700,dur:900});A.flash(r.querySelectorAll('.tok')[2+3+3],'rgba(92,200,230,.4)',{delay:200,dur:800})}}};
+
+/* ---------- dot product: numbers + geometry on one screen ---------- */
+SC.dot2={mount(r){const ab=dot(DA,DB);r.innerHTML=`
+<p class="ab pin q" style="left:0;top:0">tool 1 · one number: how well do two vectors match?</p>
+<div class="ab" style="left:0;top:60px;width:540px">
+<div style="display:flex;align-items:center;gap:24px"><div style="text-align:center"><p class="lab" style="margin-bottom:8px">a</p>${vec(DA,{hl:[0,1,2],id:'dva'})}</div><span class="mid">·</span><div style="text-align:center"><p class="lab" style="margin-bottom:8px">b</p>${vec(DB,{hl:[0,1,2],id:'dvb'})}</div><span class="pin" style="margin-left:10px">64 numbers each</span></div>
+<p style="margin-top:24px;font:400 24px/1.4 var(--serif)" id="dterms">= <span>(${fmt(DA[0])})(${fmt(DB[0])})</span> <span>+ (${fmt(DA[1])})(${fmt(DB[1])})</span> <span>+ (${fmt(DA[2])})(${fmt(DB[2])})</span> <span>+ …</span></p><p class="big" style="margin-top:10px" id="dtot">= ${fmtu(ab,2)}</p>
+<p class="pin" style="display:inline-block;margin-top:14px">multiply matching entries, add up → one number</p></div>
+<div class="ab" data-in="1" data-out="2" style="left:600px;top:50px"><svg id="dp" width="500" height="400"></svg></div>
+<div class="ab" data-in="1" data-out="2" style="left:600px;top:460px;width:510px"><p class="lab">a · b = |a| |b| cos θ</p><div style="display:flex;align-items:baseline;gap:20px;margin-top:6px"><span class="big" id="dv"></span><span class="sm mut" id="dw"></span></div></div>
+<div class="ab" data-in="2" style="left:600px;top:50px;width:510px;display:flex;flex-direction:column;gap:14px"><p class="lab">where the dot product shows up today</p>
+<div class="card dc" style="border-color:var(--q)"><p class="lab">attention (chapter 4)</p><p style="margin-top:6px;font:400 22px/1.35 var(--serif)"><span class="q">q</span><sub>creature</sub> · <span class="k">k</span><sub>fluffy</sub> = 26.7: fluffy answers creature’s query</p></div>
+<div class="card dc"><p class="lab">every matrix × vector</p><p style="margin-top:6px;font:400 22px/1.35 var(--serif)">W<sub>Q</sub> · E: each output number = one row · E</p></div>
+<div class="card dc"><p class="lab">the output (chapter 6)</p><p style="margin-top:6px;font:400 22px/1.35 var(--serif)">last vector · each row of W<sub>U</sub> = one logit per token</p></div></div>`;
+const it=[{id:'a',v:[1.9,.6],col:'var(--ink)',label:'a'},{id:'b',v:[1.2,1.6],col:'var(--q)',label:'b',drag:1}];const upd=()=>{const a=it[0].v,b=it[1].v;const d=dot(a,b);const cs=d/Math.hypot(...a)/Math.hypot(...b);r.querySelector('#dv').textContent=fmtu(d,2);r.querySelector('#dw').textContent=cs>.25?'same direction → positive':cs<-.25?'opposite → negative':'perpendicular → ≈ 0';r.querySelector('#dv').className='big '+(cs>.25?'v':cs<-.25?'warn':'mut')};r._pl=plane(r.querySelector('#dp'),{items:it,S:100,onMove:upd});r._it=it;r._upd=upd;upd()},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh)dotAnim(r.querySelector('#dva'),r.querySelector('#dvb'),[...r.querySelectorAll('#dterms span')],r.querySelector('#dtot'),dot(DA,DB),{delay:400});
+if(s===2&&c.prev===1)A.each(r.querySelectorAll('.dc'),{opacity:0,transform:'translateY(14px)'},{delay:200,dur:450},350);
+if(s===1&&c.prev===0){const b=r._it[1];const L=Math.hypot(...b.v),a0=Math.atan2(b.v[1],b.v[0]),v0=b.v.slice();A.tween(t=>{if(t>=1)b.v=v0;else{const a=a0+2*Math.PI*t;b.v=[L*Math.cos(a),L*Math.sin(a)]}r._pl.draw();r._upd()},{delay:700,dur:4200,linear:true})}}};
+
+/* ---------- goal: the creature gets its context ---------- */
+SC.goal2={mount(r){r.innerHTML=`${OV('ga2')}${OV('gl2')}
+<div class="ab" id="grow" style="left:0;top:130px">${toks(M.T.map((w,i)=>({w,c:i===3?'q':''})))}</div>
+<div class="ab" id="gc1" style="left:110px;top:300px;text-align:center">${creature({size:130,id:'cA'})}<p class="lab" style="margin-top:10px">E(creature): just “a creature”</p></div>
+<div class="ab" data-in="1" id="gc2" style="left:620px;top:300px;text-align:center">${creature({size:130,id:'cB',fluffy:1,col:'#5cc8e6',happy:1})}<p class="lab" style="margin-top:10px">E′(creature): a fluffy blue creature</p></div>
+<p class="ab mid" data-in="1" style="left:400px;top:290px"><span class="v">+ Δ</span></p>
+<div class="ab" data-in="1" style="left:120px;top:610px;display:flex;gap:10px"><span class="pin q">question 1: which words should creature listen to?</span><span class="pin v">question 2: what do they send?</span></div>`},
+update(r,s,st,c){const t=r.querySelectorAll('#grow .tok');t[1].classList.toggle('k',s>=1);t[2].classList.toggle('k',s>=1);let an=c&&c.anim&&s===1&&c.prev===0;
+later(()=>{if(s>=1){arcs(r,'ga2',[{a:t[1],b:t[3],c:'k',w:4,lift:90},{a:t[2],b:t[3],c:'k',w:4,lift:60}]);links(r,'gl2',[{a:r.querySelector('#cA'),b:r.querySelector('#cB'),side:'h',c:'var(--v)',w:3}])}else{r.querySelector('#ga2').innerHTML='';r.querySelector('#gl2').innerHTML=''}
+if(an){an=false;const o=A.on;A.on=true;drawArcs(r,'ga2',{step:250,dur:900,width:false});drawLinks(r,'gl2',{delay:900,dur:600});crMorph(r.querySelector('#cB'),0,1,'#7d8491','#5cc8e6',{delay:1300,dur:1300});A.on=o}})}};
+
+/* ---------- query and key in one scene ---------- */
+SC.qk={mount(r){r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:40px">${mulRow('',901,'W<sub>Q</sub> (64 × 12,288)',M.E[3],'E(creature)',M.Q[3],'q<sub>creature</sub>','q')}</div>
+<div class="ab" data-in="1" style="left:0;top:40px" id="qk2">${mulRow('',902,'W<sub>K</sub> (64 × 12,288)',M.E[1],'E(fluffy)',M.K[1],'k<sub>fluffy</sub>','k')}</div>
+<div class="ab" style="left:720px;top:60px;width:390px;display:flex;gap:14px;align-items:center" data-in="0" data-out="1">${creature({size:80,look:[-2,0]})}<div class="bub l">My <span class="q">query</span>: any adjectives before me?</div></div>
+<div class="ab" style="left:720px;top:60px;width:390px" data-in="1"><div class="bub l">fluffy’s <span class="k">key</span>: “I’m an adjective”. Same 64-D space as queries.</div></div>
+<div class="ab" style="left:720px;top:220px;display:flex;flex-direction:column;gap:10px"><span class="pin">one row of W · E → one number</span><span class="pin">every word gets a q and a k, same two matrices</span><span class="pin q">→ answers question 1: which words?</span></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh)sweep(r.querySelector('.mm'),r.querySelector('.mo'),{delay:300});
+if(s===1&&c.prev===0){const q=r.querySelector('#qk2');sweep(q.querySelector('.mm'),q.querySelector('.mo'),{delay:300,col:'rgba(242,200,91,.42)'})}}};
+
+/* ---------- the q·k table (3Blue1Brown style), rows = queries, columns = keys ---------- */
+SC.qkt={mount(r,st){const part=+st.scene.split(':')[1];const n5=part===5;const W=M.WM[3];
+const sm=(t,c)=>`<span style="font:400 18px var(--serif);color:${c}">${t}</span>`;
+const colH=j=>`<div class="h kh" style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;height:150px;padding-bottom:6px"><span class="tok ${[1,2,6].includes(j)?'k':''}" style="font-size:16px;padding:3px 6px 4px">${M.T[j]}</span>${sm('↓','var(--mut)')}${sm(`E<sub>${j}</sub>`,'var(--ink)')}${sm('↓ W<sub>K</sub>','var(--mut)')}${sm(`k<sub>${j}</sub>`,'var(--k)')}</div>`;
+const rowH=i=>`<div class="r qh" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;padding-right:10px"><span class="tok ${i===3?'q':''}" style="font-size:16px;padding:3px 6px 4px">${M.T[i]}</span>${sm('→ E<sub>'+i+'</sub> →<sub>W<sub>Q</sub></sub>','var(--mut)')}${sm('q<sub>'+i+'</sub>','var(--q)')}</div>`;
+let g=`<div class="grid" id="qg" style="grid-template-columns:270px repeat(8,82px)${n5?' 96px':''};grid-template-rows:150px repeat(8,48px);gap:3px"><div style="height:150px"></div>${M.T.map((_,j)=>colH(j)).join('')}${n5?'<div class="h" style="height:150px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:6px;color:var(--q)">→ next</div>':''}`;
+M.T.forEach((_,i)=>{g+=rowH(i);M.T.forEach((_,j)=>g+=`<div class="c" data-i="${i}" data-j="${j}"></div>`);if(n5)g+=`<div class="c nx" data-i="${i}" style="background:none;color:var(--q);justify-content:flex-start;padding-left:8px">${i<7?M.T[i+1]:'…'}</div>`});g+='</div>';
+r.innerHTML=`<div class="ab" style="left:0;top:0">${g}</div>${OV('qtl')}
+<p class="ab sm" id="qlab" style="left:0;top:578px;width:1110px"></p>
+<div class="ab" id="qpins" style="left:0;top:648px;width:1110px;display:flex;gap:10px;flex-wrap:wrap"></div>`;r._part=part;r.dataset.nobal='1';r.style.top='20px';r.style.bottom='-20px'},
+update(r,s,st,c){const part=r._part,cs=[...r.querySelectorAll('.c[data-j]')],nx=[...r.querySelectorAll('.nx')],W=M.WM[3];const cell=(i,j)=>cs[i*8+j];
+const shade=x=>`rgba(236,235,231,${Math.max(0,Math.min(.35,x*.09)).toFixed(2)})`;
+cs.forEach(e=>{e.innerHTML='';e.style.background='';e.style.outline='';e.className='c'});
+let lab='',pins=[];
+if(part===4){
+ r.querySelectorAll('.qh').forEach((e,i)=>e.style.opacity=i===3||s===0?1:.35);
+ if(s>=1)for(let j=0;j<8;j++){const e=cell(3,j);e.classList.add('sel');if(j>3){e.innerHTML='<span style="color:#3a3f49">·</span>';continue}
+  if(s===1){e.textContent=fmtu(M.raw[3][j],1);e.style.background=j===1||j===2?'rgba(242,200,91,.25)':''}
+  if(s===2){e.textContent=fmtu(M.scaled[3][j],2);e.style.background=shade(M.scaled[3][j])}
+  if(s===3){e.textContent=(W[j]*100).toFixed(1)+'%';e.style.background=`rgba(92,200,230,${(W[j]*.8).toFixed(2)})`}}
+ lab=['Each cell will be one query · one key. Rows: who is asking. Columns: who is being looked at.','Row “creature”: q<sub>creature</sub> · k for every earlier token.','÷ √64 = ÷ 8, so the numbers stay in a good range for softmax.','softmax along the row: e<sup>x</sup>, then ÷ sum → the attention weights.'][s];
+ pins=[[],['<span class="pin k" id="zpin">creature · fluffy = (−0.4)(−0.8) + (−0.1)(−0.1) + (−0.2)(−0.2) + … 64 terms = 26.69</span>','<span class="pin">later tokens: chapter 5</span>'],['<span class="pin">5.8 → 0.72 · 26.7 → 3.34 · 26.5 → 3.31 · 4.5 → 0.56</span>'],['<span class="pin q">e<sup>x</sup>: 2.06 · 28.10 · 27.30 · 1.75 → sum 59.2</span>','<span class="pin q">÷ 59.2 → 3.5 · 47.5 · 46.1 · 3.0 %</span>']][s];
+}else{
+ cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j;const m=j>i;e.classList.toggle('m',s>=2&&m);e.classList.toggle('sel',s>=3&&i===3);e.style.outline=(s===1&&i===3&&j===4)?'2px solid var(--warn)':'';if(s<3){e.textContent=s>=2&&m?'−∞':fmtu(M.scaled[i][j],1);if(!(s>=2&&m))e.style.background=shade(M.scaled[i][j])}else e.innerHTML=m?'0':dotCell(M.WM[i][j])});
+ nx.forEach((e,i)=>{e.style.opacity=s>=1?1:0;e.style.outline=(s===1&&i===3)?'2px solid var(--warn)':''});
+ lab=['Now every row: all queries · all keys, ÷ 8. This table is QK<sup>T</sup>/√d<sub>k</sub>.','Training: each row also has a target, the token after it.','Before softmax: every score above the diagonal → −∞.','After softmax: e<sup>−∞</sup> = 0. Future tokens get weight 0; each row still sums to 100%.'][s];
+ pins=[['<span class="pin">row “creature” = the numbers from before</span>'],['<span class="pin">each row = one training example: predict its next token</span>','<span class="pin">all 8 rows in one forward pass, in parallel</span>','<span class="pin warn">row “creature” can see “roamed”: the answer</span>'],['<span class="pin">a token may only look at itself and earlier tokens</span>'],['<span class="pin">row “creature”: 3.5 · 47.5 · 46.1 · 3.0 %, as before</span>']][s];}
+r.querySelector('#qlab').innerHTML=lab;r.querySelector('#qpins').innerHTML=pins.join('');
+let an=c&&c.anim;later(()=>{if(part===4&&s===1){links(r,'qtl',[{a:cell(3,1),b:r.querySelector('#zpin'),bx:.3,c:'var(--k)',w:2}]);if(an&&c.prev===0){an=false;const o=A.on;A.on=true;drawLinks(r,'qtl',{delay:2200,dur:500});A.on=o}}else r.querySelector('#qtl').innerHTML=''});
+if(!c||!c.anim)return;
+if(part===4){if(s===0&&c.fresh){A.each(r.querySelectorAll('.qh'),{opacity:0,transform:'translateX(-14px)'},{delay:300,dur:400},110);A.each(r.querySelectorAll('.kh'),{opacity:0,transform:'translateY(-14px)'},{delay:1300,dur:400},110)}
+ if(s===1&&c.prev===0){A.flash(r.querySelectorAll('.qh')[3],'rgba(92,200,230,.35)',{delay:100,dur:900});for(let j=0;j<4;j++){A.flash(r.querySelectorAll('.kh')[j],'rgba(242,200,91,.35)',{delay:400+j*400,dur:600});A.from(cell(3,j),{opacity:0,transform:'scale(.6)'},{delay:550+j*400,dur:400})}A.from(r.querySelector('#zpin'),{opacity:0},{delay:2300,dur:400})}
+ if(s===2&&c.prev===1)for(let j=0;j<4;j++)A.count(cell(3,j),M.raw[3][j],M.scaled[3][j],x=>fmtu(x,2),{delay:200+j*120,dur:800});
+ if(s===3&&c.prev===2)for(let j=0;j<4;j++){const x=M.scaled[3][j],ex=Math.exp(x),e=cell(3,j);A.tween(p=>{if(p<.45)e.textContent=(x+(ex-x)*p/.45).toFixed(2);else if(p<.6)e.textContent=ex.toFixed(2);else e.textContent=(W[j]*100*(p-.6)/.4).toFixed(1)+'%'},{delay:200+j*100,dur:3200,linear:true})}}
+else{if(s===0&&c.fresh){const order=[3,0,1,2,4,5,6,7];cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j,k=order.indexOf(i);A.from(e,{opacity:0,transform:i===3?'translateY(-30px)':'translateX(-12px)'},{delay:400+(k?600+k*150:0)+j*(k?25:60),dur:i===3?650:400})})}
+ if(s===1&&c.prev===0){A.each(nx,{opacity:0,transform:'translateX(-14px)'},{delay:100,dur:400},110);A.flash(cell(3,4),'rgba(232,131,107,.6)',{delay:1300,dur:900})}
+ if(s===2&&c.prev===1)cs.filter(e=>+e.dataset.j>+e.dataset.i).forEach(e=>A.from(e,{backgroundColor:'#12151b',color:'rgba(0,0,0,0)'},{delay:200+(+e.dataset.j-+e.dataset.i-1)*160,dur:450}));
+ if(s===3&&c.prev===2)cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j;const d=e.querySelector('i');if(d)A.from(d,{transform:'scale(0)'},{delay:200+i*110+j*20,dur:500});else A.from(e,{color:'rgba(0,0,0,0)'},{delay:100,dur:400})})}}};
+
+/* ---------- scores → weights on one table ---------- */
+SC.score2={mount(r){const q=M.Q[3],k=M.K[1],W=M.WM[3];r.innerHTML=`
+<div class="ab" data-in="0" data-out="1" style="left:0;top:0;display:flex;align-items:center;gap:26px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">q<sub>creature</sub></p>${vec(q,{cls:'q',hl:[0,1,2],id:'sq'})}</div><span class="mid">·</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:8px">k<sub>fluffy</sub></p>${vec(k,{cls:'k',hl:[0,1,2],id:'sk'})}</div>
+<div style="margin-left:24px"><p class="sm" id="sterms">= <span>(${fmt(q[0])})(${fmt(k[0])})</span> <span>+ (${fmt(q[1])})(${fmt(k[1])})</span> <span>+ (${fmt(q[2])})(${fmt(k[2])})</span> <span>+ … (61 more)</span></p><p class="big" id="stot" style="margin-top:14px">= ${fmtu(M.raw[3][1],2)}</p><p class="pin" style="display:inline-block;margin-top:12px">big = the key answers the query</p></div></div>
+<div class="ab" data-in="1" style="left:0;top:0;width:1110px">
+<div style="display:grid;grid-template-columns:230px repeat(8,104px);row-gap:14px;align-items:center;font:400 26px var(--serif)">
+<span></span>${M.T.map((w,i)=>`<span class="tok stk ${i>3?'':[1,2].includes(i)?'k':''}" style="font-size:21px;padding:7px 6px;text-align:center;${i>3?'opacity:.3':''}">${w}</span>`).join('')}
+<span class="q" id="sql">q<sub>creature</sub> · k</span>${M.raw[3].map((x,i)=>`<span class="rs" style="text-align:center;${i>3?'opacity:.25':''}">${i>3?'—':fmtu(x,1)}</span>`).join('')}
+<span data-in="2" class="lab">↓ ÷ √64 = ÷ 8</span>${M.scaled[3].map((x,i)=>`<span class="ss" data-in="2" style="display:inline-block;text-align:center;${i>3?'color:#3a3f49':''}">${i>3?'—':fmtu(x,2)}</span>`).join('')}
+<span data-in="3" class="lab">↓ softmax, step 1: e<sup>x</sup></span>${M.scaled[3].map((x,i)=>`<span class="ex2" data-in="3" style="display:inline-block;text-align:center;${i>3?'color:#3a3f49':''}">${i>3?'—':Math.exp(x).toFixed(2)}</span>`).join('')}
+<span data-in="3" class="lab" style="align-self:end;padding-bottom:30px">↓ step 2: ÷ sum ${M.scaled[3].slice(0,4).map(Math.exp).reduce((a,b)=>a+b).toFixed(1)}<br>= weights</span>${W.map((p,i)=>`<div data-in="3" style="height:150px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px">${i>3?'':`<span class="lab" style="color:${[1,2].includes(i)?'var(--q)':'var(--mut)'}">${(p*100).toFixed(1)}%</span><i class="wb" style="display:block;width:46px;height:${Math.max(2,p*230).toFixed(0)}px;background:${[1,2].includes(i)?'var(--q)':'var(--ink)'};border-radius:3px 3px 0 0"></i>`}</div>`).join('')}
+</div>
+<p class="pin" style="display:inline-block;margin-top:24px">“creature” only looks back (why: next chapter)</p></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;if(s===0&&c.fresh)dotAnim(r.querySelector('#sq'),r.querySelector('#sk'),[...r.querySelectorAll('#sterms span')],r.querySelector('#stot'),M.raw[3][1],{delay:400});
+const tk=r.querySelectorAll('.stk'),rs=r.querySelectorAll('.rs'),ss=r.querySelectorAll('.ss');
+if(s===1&&c.prev===0){A.flash(r.querySelector('#sql'),'rgba(92,200,230,.35)',{delay:200,dur:900});for(let j=0;j<4;j++){A.flash(tk[j],'rgba(242,200,91,.45)',{delay:500+j*420,dur:600});A.from(rs[j],{opacity:0,transform:'scale(.6)'},{delay:650+j*420,dur:420})}}
+if(s===2&&c.prev===1){for(let j=0;j<4;j++){A.fly(ss[j],rs[j],{keepSize:true,delay:j*120,dur:650});A.count(ss[j],M.raw[3][j],M.scaled[3][j],x=>fmtu(x,2),{delay:j*120+200,dur:700})}}
+if(s===3&&c.prev===2){const ex=r.querySelectorAll('.ex2');for(let j=0;j<4;j++){A.fly(ex[j],ss[j],{keepSize:true,delay:200+j*150,dur:600});A.count(ex[j],M.scaled[3][j],Math.exp(M.scaled[3][j]),x=>x.toFixed(2),{delay:400+j*150,dur:800})}r.querySelectorAll('.wb').forEach((b,j)=>A.from(b,{height:'0px'},{delay:1900+j*150,dur:700}))}}};
+
+/* ---------- grid: scores, training targets, mask, weights ---------- */
+SC.grid2={mount(r){const cols=[...M.T,'→ next'];r.innerHTML=`<div class="ab" style="left:0;top:0">${grid(M.T,cols,(i,j)=>j===8?`<div class="c nx" data-i="${i}" style="background:none;color:var(--q);justify-content:flex-start;padding-left:8px">${i<7?M.T[i+1]:'…'}</div>`:`<div class="c" data-i="${i}" data-j="${j}"></div>`,{cw:90,ch:56,lw:120,hh:34})}</div>
+<p class="ab sm" id="glab" style="left:0;top:540px;width:1110px"></p>
+<div class="ab" style="left:0;top:600px;display:flex;gap:12px;flex-wrap:wrap;width:1110px"><span class="pin" data-in="1">each row = one training example: predict its next token</span><span class="pin" data-in="1">all 8 rows in one forward pass, in parallel</span><span class="pin warn" data-in="1" data-out="2">row “creature” can see “roamed”: the answer</span><span class="pin" data-in="3">row “creature”: 3.5 · 47.5 · 46.1 · 3.0 %</span></div>`},
+update(r,s,st,cx){const cs=[...r.querySelectorAll('.c[data-j]')],nx=[...r.querySelectorAll('.nx')];
+cs.forEach(c=>{const i=+c.dataset.i,j=+c.dataset.j;const m=j>i;c.classList.toggle('m',s>=2&&m);c.classList.toggle('sel',s>=3&&i===3);c.style.outline=(s===1&&i===3&&j===4)?'2px solid var(--warn)':'';c.style.background='';if(s<3){c.innerHTML=s>=2&&m?'−∞':fmtu(M.scaled[i][j],1);if(!(s>=2&&m))c.style.background=`rgba(236,235,231,${Math.max(0,Math.min(.35,M.scaled[i][j]*.09)).toFixed(2)})`}else{c.innerHTML=m?'0':dotCell(M.WM[i][j])}});
+nx.forEach((e,i)=>{e.style.opacity=s>=1?1:0;e.style.outline=(s===1&&i===3)?'2px solid var(--warn)':''});
+r.querySelector('#glab').innerHTML=['Every query · every key, ÷ 8: the 8 × 8 grid QK<sup>T</sup>/√d<sub>k</sub>','Training: each row also has a target, the token after it.','Before softmax: every score above the diagonal → −∞','After softmax: e<sup>−∞</sup> = 0. Future tokens get weight 0; rows still sum to 100%.'][Math.min(s,3)];
+if(!cx||!cx.anim)return;
+if(s===0&&cx.fresh){const order=[3,0,1,2,4,5,6,7];cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j,k=order.indexOf(i);A.from(e,{opacity:0,transform:i===3?'translateY(-40px)':'translateX(-12px)'},{delay:300+(k?600+k*150:0)+j*(k?25:60),dur:i===3?650:400})})}
+if(s===1&&cx.prev===0){A.each(nx,{opacity:0,transform:'translateX(-14px)'},{delay:100,dur:400},110);A.flash(cs.find(e=>e.dataset.i==='3'&&e.dataset.j==='4'),'rgba(232,131,107,.6)',{delay:1300,dur:900})}
+if(s===2&&cx.prev===1)cs.filter(e=>+e.dataset.j>+e.dataset.i).forEach(e=>A.from(e,{backgroundColor:'#12151b',color:'rgba(0,0,0,0)'},{delay:200+(+e.dataset.j-+e.dataset.i-1)*160,dur:450}));
+if(s===3&&cx.prev===2)cs.forEach(e=>{const i=+e.dataset.i,j=+e.dataset.j;const d=e.querySelector('i');if(d)A.from(d,{transform:'scale(0)'},{delay:200+i*110+j*20,dur:500});else A.from(e,{color:'rgba(0,0,0,0)'},{delay:100,dur:400})})}};
+
+/* ---------- layers + MLP zoom ---------- */
+SC.layers2={mount(r){const blk=(t,c,id='')=>`<div class="card" ${id?`id="${id}"`:''} style="width:150px;text-align:center;padding:12px 8px;border-color:${c}"><p class="sm">${t}</p></div>`;const plus='<span class="mid mut pl" style="border-radius:6px;padding:0 4px">+</span>';const ar='<span class="mut">→</span>';const h=randVec(931,9,1.4);r.innerHTML=`${OV('lz')}
+<div class="ab" id="lrow" style="left:0;top:0;display:flex;align-items:center;gap:12px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">E(creature)</p>${vec(M.E[3],{show:5})}</div>${ar}${blk('Attention','var(--q)')}${plus}${ar}${blk('MLP','var(--line)','mlpb')}${plus}${ar}${blk('Attention','var(--q)')}${plus}${ar}${blk('MLP','var(--line)')}<span class="mid mut">⋯ ×96</span></div>
+<div class="ab" style="left:0;top:200px;display:flex;gap:12px"><span class="pin">one layer = attention + MLP</span><span class="pin" data-in="1">+ means add to the vector (residual): refined, never replaced</span></div>
+<div class="ab card" id="mz" data-in="2" style="left:0;top:290px;width:1110px;display:flex;align-items:center;gap:18px;padding:16px 22px">
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">12,288</p>${vec(M.Eafter,{show:5})}</div><span class="mut">→ W<sub>up</sub> →</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">49,152</p>${vec(h,{show:5})}</div><span class="mut">→ ReLU →</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">negatives → 0</p>${vec(h.map(x=>Math.max(0,x)),{show:5,cls:'k'})}</div><span class="mut">→ W<sub>down</sub> →</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:6px">12,288</p>${vec(randVec(932,9,.5),{show:5,cls:'v'})}</div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-left:10px"><span class="pin">each token on its own</span><span class="pin">no talking between tokens</span></div></div>
+<div class="ab" data-in="3" style="left:0;top:590px;width:1110px;display:flex;gap:12px;flex-wrap:wrap"><span class="pin">a W<sub>up</sub> row matches “Michael Jordan” → its W<sub>down</sub> column adds “basketball”</span><span class="pin">≈ 2/3 of GPT-3’s weights: 1.2 B per layer</span></div>`},
+update(r,s,st,c){later(()=>{if(s>=2)links(r,'lz',[{a:r.querySelector('#mlpb'),b:r.querySelector('#mz'),bx:.2,c:'var(--line)',w:2}]);else r.querySelector('#lz').innerHTML=''});if(!c||!c.anim)return;
+if(s===2&&c.prev===1){A.from(r.querySelector('#mz'),{transform:'scaleY(.2)',opacity:0},{delay:100,dur:600});A.each(r.querySelector('#mz').children,{opacity:0,transform:'translateX(-14px)'},{delay:500,dur:400},140)}
+if(s!==1||c.prev!==0)return;const row=r.querySelector('#lrow'),v0=row.querySelector('.vec');const R0=pos(v0,r);const pls=[...row.querySelectorAll('.pl')];const xs=[R0.x,...pls.map(p=>{const q=pos(p,r);return q.x+q.w/2-R0.w/2})];const cl=v0.cloneNode(true);cl.removeAttribute('id');cl.style.position='absolute';cl.style.left=R0.x+'px';cl.style.top=(R0.y+R0.h+60)+'px';cl.style.zIndex=5;cl.style.color='var(--q)';cl.style.background='var(--bg)';r.appendChild(cl);
+A.tween(t=>{if(t>=1){cl.remove();return}const seg=t*(xs.length-1+.6);const k=Math.min(xs.length-1,Math.floor(seg)),f=Math.min(1,(seg-k)*1.6);const x=k>=xs.length-1?xs[k]:xs[k]+(xs[k+1]-xs[k])*f;cl.style.left=x+'px';const at=f>=1&&k<xs.length-1?k+1:k;if(at!==cl._k){cl._k=at;const tmp=document.createElement('div');tmp.innerHTML=vec(at?randVec(990+at*7,9,1.2+at*.15):M.E[3],{show:5});cl.innerHTML=tmp.firstElementChild.innerHTML;if(at>0)A.flash(pls[at-1],'rgba(139,200,106,.55)',{dur:700})}},{delay:300,dur:4000,linear:true})}};
+
+/* ---------- why send values, not keys ---------- */
+SC.kv={mount(r){const A2=(o,ang,len,S)=>{const a=ang*Math.PI/180;return[o[0]+Math.cos(a)*len*S,o[1]-Math.sin(a)*len*S]};const ar=(p0,p1,col,w,cls)=>`<g class="${cls||''}">${arrowSvg(p0[0],p0[1],p1[0],p1[1],col,w)}</g>`;const tx=(p,t,col,dx=8,dy=-8,fs=21)=>`<text x="${p[0]+dx}" y="${p[1]+dy}" fill="${col}" font-size="${fs}">${t}</text>`;
+const O=[230,270],S=200;const K=[['k fluffy',33,.95],['k blue',40,1],['k verdant',47,.9]].map(([l,a,n])=>[l,A2(O,a,n,S)]);const ka=A2(O,160,.75,S),kc=A2(O,-28,.7,S),q=A2(O,40,1.12,S);
+let L=`<line x1="20" y1="${O[1]}" x2="520" y2="${O[1]}" stroke="#262b34"/><line x1="${O[0]}" y1="20" x2="${O[0]}" y2="350" stroke="#262b34"/>`;
+L+=ar(O,ka,'var(--mut)',2.5,'kk')+tx(ka,'k a','var(--mut)',-10,-10)+ar(O,kc,'var(--mut)',2.5,'kk')+tx(kc,'k creature','var(--mut)',-20,24);K.forEach(([l,p],i)=>{L+=ar(O,p,'var(--k)',3,'kk')+tx(p,l,'var(--k)',[12,14,-112][i],[18,-4,-6][i])});const qm=[O[0]+(q[0]-O[0])*.55,O[1]+(q[1]-O[1])*.55];L+=ar(O,q,'var(--q)',4.5,'qq')+tx(qm,'q creature','var(--q)',-150,-6,22);
+const O2=[90,330],E=[150,120],F=[320,60],B=[450,150];let R2=`${ar(O2,E,'var(--ink)',3,'re')}${tx(E,'E(creature)','var(--ink)',-40,-12)}${ar(E,F,'var(--v)',4,'rv1')}${tx(F,'v fluffy','var(--v)',-110,-14)}${ar(F,B,'var(--v)',4,'rv2')}${tx(B,'v blue','var(--v)',-20,34)}<g class="rv3">${arrowSvg(O2[0],O2[1],B[0],B[1],'var(--q)',3.5)}${tx([280,250],'E′ = E + Δ','var(--q)',0,0,22)}</g>`;
+r.innerHTML=`
+<p class="ab pin v" style="left:0;top:0">question 2: what do the chosen words send?</p><p class="ab mid k" style="left:0;top:50px">keys: made to be <b>found</b></p>
+<svg class="ab" id="kvl" width="540" height="360" style="left:0;top:96px">${L}</svg>
+<div class="ab" style="left:0;top:470px;display:flex;gap:14px;align-items:center">${creature({size:84,id:'kvc1'})}<div class="bub l">+ keys = “an adjective-y creature”…<br>but which adjective?</div></div>
+<p class="ab mid v" data-in="1" style="left:580px;top:50px">values: made to be <b>sent</b></p>
+<svg class="ab" id="kvr" data-in="1" width="540" height="360" style="left:580px;top:96px">${R2}</svg>
+<div class="ab" data-in="1" style="left:600px;top:470px;display:flex;gap:16px;align-items:center">${creature({size:84,id:'kvc2',fluffy:1,col:'#5cc8e6',happy:1})}<span class="lab">+ values = a fluffy blue creature</span></div>
+<div class="ab" style="left:0;top:615px;width:1110px;display:flex;gap:10px;flex-wrap:wrap"><span class="pin k">all adjective keys point the same way, so one query finds them all</span><span class="pin v" data-in="1">each value points its own way: fluffy-ness, blue-ness</span><span class="pin" data-in="1">and k has 64 numbers, E has 12,288: they don’t even fit</span></div>`},
+update(r,s,st,c){if(!c||!c.anim)return;const L=r.querySelector('#kvl'),R=r.querySelector('#kvr');const dr=(g,d,dur=600)=>{if(!g)return;A.draw(g.querySelectorAll('line'),{delay:d,dur,step:0});A.from(g.querySelector('polygon'),{opacity:0},{delay:d+dur-80,dur:200})};
+if(s===0&&c.fresh){[...L.querySelectorAll('g.kk')].forEach((g,i)=>dr(g,300+i*250));dr(L.querySelector('g.qq'),1700,700);A.each(L.querySelectorAll('text'),{opacity:0},{delay:400,dur:400},120);A.from(r.querySelector('#kvc1').parentElement,{opacity:0,transform:'translateY(12px)'},{delay:2500,dur:500})}
+if(s===1&&c.prev===0){dr(R.querySelector('g.re'),300);dr(R.querySelector('g.rv1'),1000,700);dr(R.querySelector('g.rv2'),1800,700);A.from(R.querySelector('g.rv3'),{opacity:0},{delay:2700,dur:600});A.each(R.querySelectorAll('text'),{opacity:0},{delay:300,dur:400},300);crMorph(r.querySelector('#kvc2'),0,1,'#7d8491','#5cc8e6',{delay:2900,dur:1100})}}};
+
+/* ---------- one prediction, end to end ---------- */
+const PT=(()=>{const R=(seed,n,sc)=>randVec(seed,n,sc).map(x=>+x.toFixed(1));const E=R(971,4,.8),VC=R(972,4,1),VK=R(973,4,1);const h=E.map((x,i)=>x+.45*VC[i]+.5*VK[i]);const sc=[3.1,-1.4,.3,-2.2],kp=sc.map(x=>Math.max(0,x));const D0=R(974,4,.5),D2=R(975,4,.5);const out=D0.map((x,i)=>3.1*x+.3*D2[i]);const h2=h.map((x,i)=>x+out[i]);return{E,VC,VK,h,sc,kp,out,h2}})();
+function mtx(seed,o={}){const r=rng(seed);const R=o.rows??3,C=o.cols??4;let c='';for(let i=0;i<R+2;i++)for(let j=0;j<C+2;j++){if(i===R){c+=`<span class="dots">${j===C?'⋱':'⋮'}</span>`;continue}if(j===C){c+=`<span class="dots">⋯</span>`;continue}const x=1.1*gauss(r);const h=(o.hr===i&&j!==C)||(o.hc===j&&i!==R);c+=`<span class="${x>=0?'p':'n'}${h?' hl '+(o.hcls||''):''}" data-r="${i}" data-c="${j}">${fmt(x)}</span>`}return`<div class="mat" ${o.id?`id="${o.id}"`:''} style="grid-template-columns:repeat(${C+2},auto)">${c}</div>`}
+const v4=(a,o={})=>vec([a[0],a[1],a[2],...Array(9).fill(0),a[3]],{show:3,...o});
+const PSM=[['Astana',8.6],['Nur-Sultan',7.1],['Almaty',6.6],['located',4.9],['the',4.3],['⋮',null],['banana',-3.1]];const PSUM=M.tot;
+SC.pred={mount(r){const TK=['The','capital','of','Kazakhstan','is'];const ROWS=[['Astana',8.6],['Nur-Sultan',7.1],['Almaty',6.6],['located',4.9],['the',4.3],['⋮',null],['banana',-3.1]];const RH=27;
+const rng_=rng(961);const cell=v=>`<span class="${v>=0?'p':'n'}" style="text-align:center">${fmt(v)}</span>`;
+let mrows='';ROWS.forEach(([w,l],i)=>{for(let j=0;j<9;j++){if(w==='⋮'){mrows+=`<span class="dots" style="text-align:center">${j===7?'⋱':'⋮'}</span>`;continue}if(j===7){mrows+='<span class="dots">⋯</span>';continue}mrows+=cell(1.1*gauss(rng_))}});
+const labs=ROWS.map(([w],i)=>`<span class="pl2" style="text-align:right;color:${i===0?'var(--k)':'var(--mut)'}">${w}</span>`).join('');
+const outs=ROWS.map(([w,l],i)=>`<span class="po" style="text-align:center;${i===0?'color:var(--k)':''}">${l==null?'⋮':l.toFixed(1)}</span>`).join('');
+const H=[PT.h2[0],PT.h2[1],PT.h2[2],...randVec(962,5,1.3),PT.h2[3]];
+r.innerHTML=`${OV('pa')}
+<div class="ab" id="prow" style="left:0;top:90px">${toks(TK.map((w,i)=>({w,c:i===4?'q':(i===1||i===3)?'k':''}))).replace('</div>',`<span class="tok blank" id="pbl" style="min-width:140px"><span id="pw" style="display:inline-block">&nbsp;</span></span></div>`)}</div>
+<div data-in="0" data-out="3" id="p3d"><svg class="ab" id="psp" width="640" height="480" style="left:0;top:160px"></svg>
+<div class="ab" style="left:680px;top:200px;width:430px;display:flex;flex-direction:column;gap:12px;align-items:flex-start" id="ppins"><span class="pin">grey: h, the vector of the last token “is”</span><span class="pin k">yellow: rows of W<sub>U</sub>, one per vocabulary token</span><span class="pin q" data-in="2">after 96 layers: attention pulled in “capital” + “Kazakhstan”, the MLPs added the fact</span><span class="pin q" data-in="2">h now points almost the same way as the row for Astana</span></div></div>
+<div class="ab" data-in="1" data-out="2" id="ptoy" style="left:0;top:150px;width:1120px">
+<div class="prw" style="display:flex;align-items:center;gap:12px;height:190px"><span class="pin k" style="width:118px;white-space:normal;text-align:center">attention</span>
+<div class="pc"><p class="lab">E(is)</p>${v4(PT.E)}</div><span class="mid">+ 0.45 ×</span><div class="pc"><p class="lab">v<sub>capital</sub></p>${v4(PT.VC,{cls:'v'})}</div><span class="mid">+ 0.50 ×</span><div class="pc"><p class="lab">v<sub>Kazakhstan</sub></p>${v4(PT.VK,{cls:'v'})}</div><span class="mid">=</span><div class="pc"><p class="lab">h</p>${v4(PT.h)}</div>
+<span class="pin v" style="width:250px;white-space:normal;margin-left:8px">45% and 50% from q · k → softmax, same as the creature</span></div>
+<div class="prw" style="display:flex;align-items:center;gap:12px;height:190px;margin-top:6px"><span class="pin" style="width:118px;white-space:normal;text-align:center">MLP<br>W<sub>up</sub></span>
+<div class="pc"><p class="lab">W<sub>up</sub> (49,152 × 12,288)</p>${mtx(976,{hr:0,hcls:'k',id:'pwu'})}</div><span class="mid">·</span><div class="pc"><p class="lab">h</p>${v4(PT.h)}</div><span class="mid">=</span><div class="pc"><p class="lab">49,152 scores</p>${v4(PT.sc,{hl:[0],cls:'k',id:'psc'})}</div><span class="mut">→ ReLU →</span><div class="pc"><p class="lab">negatives → 0</p>${v4(PT.kp,{hl:[0],cls:'k',id:'pkp'})}</div>
+<span class="pin k" style="width:210px;white-space:normal;margin-left:8px">row 1 matches “capital of Kazakhstan” → 3.1</span></div>
+<div class="prw" style="display:flex;align-items:center;gap:12px;height:190px;margin-top:6px"><span class="pin" style="width:118px;white-space:normal;text-align:center">MLP<br>W<sub>down</sub></span>
+<div class="pc"><p class="lab">W<sub>down</sub> (12,288 × 49,152)</p>${mtx(977,{hc:0,hcls:'v',id:'pwd'})}</div><span class="mid">·</span><div class="pc"><p class="lab">scores</p>${v4(PT.kp,{hl:[0],cls:'k'})}</div><span class="mid">=</span><div class="pc"><p class="lab">output</p>${v4(PT.out,{cls:'v'})}</div><span class="mid" style="margin-left:10px">→ h + output =</span><div class="pc"><p class="lab">h′</p>${v4(PT.h2,{cls:'q'})}</div>
+<span class="pin v" style="width:170px;white-space:normal;margin-left:8px">column 1 ≈ the Astana direction, × 3.1</span></div></div>
+<div class="ab" data-in="3" data-out="4" style="left:0;top:180px;display:flex;align-items:center;gap:18px">
+<div style="display:grid;grid-auto-rows:${RH}px;row-gap:4px;font:500 18px var(--sans);align-items:center;padding-top:var(--lpad,38px)" id="plabs">${labs}</div>
+<div style="text-align:center"><p class="lab" style="margin-bottom:4px">W<sub>U</sub> (50,257 × 12,288)</p><div class="mat" id="pmat" style="grid-template-columns:repeat(9,auto);grid-auto-rows:${RH}px;align-items:center">${mrows}</div></div>
+<span class="mid">·</span><div style="text-align:center"><p class="lab" style="margin-bottom:4px">h</p>${vec(H)}</div><span class="mid">=</span>
+<div style="text-align:center"><p class="lab" style="margin-bottom:4px">logits</p><div class="mat" id="pout" style="grid-template-columns:auto;grid-auto-rows:${RH}px;align-items:center;font-size:19px">${outs}</div></div>
+<div style="display:flex;flex-direction:column;gap:10px;margin-left:12px;width:260px"><span class="pin" style="white-space:normal">each logit = that word’s row · h (tool 1)</span><span class="pin k" style="white-space:normal">biggest dot product = the row pointing most the same way as h → Astana</span><span class="pin" style="white-space:normal">no attention here: just a dot product with every word’s row</span></div></div>
+<div class="ab" data-in="4" data-out="5" style="left:0;top:170px;width:1110px">
+<div style="display:grid;grid-template-columns:150px 90px 130px 1fr;column-gap:20px;row-gap:5px;align-items:center;font:400 25px/1.2 var(--serif);width:1000px">
+<span class="lab">word</span><span class="lab" style="text-align:right">logit x</span><span class="lab" style="text-align:right">→ e<sup>x</sup></span><span class="lab">→ ÷ sum of all 50,257 = probability</span>
+${PSM.map(([w,l],i)=>w==='⋮'?`<span class="mut">⋮</span><span class="mut" style="text-align:right">⋮</span><span class="mut" style="text-align:right">⋮</span><span></span>`:`<span style="${i===0?'color:var(--k)':''}" class="pnm">${w}</span><span class="plx" style="text-align:right;display:inline-block">${l.toFixed(1)}</span><span class="pex" style="text-align:right;display:inline-block">${Math.exp(l)<1?Math.exp(l).toFixed(2):comma(Math.exp(l))}</span><div class="psm" style="display:flex;align-items:center;gap:12px"><span style="height:18px;flex:1;position:relative;background:#1b1f27;border-radius:3px"><span class="pfl" style="position:absolute;left:0;top:0;bottom:0;width:${(100*Math.exp(l)/PSUM/0.7).toFixed(2)}%;max-width:100%;background:${i?'var(--ink)':'var(--q)'};border-radius:3px"></span></span><span class="lab ppc" style="width:80px">${pct(Math.exp(l)/PSUM)}</span></div>`).join('')}
+<span class="mut">sum</span><span></span><span id="psum" style="text-align:right;border-top:1px solid var(--line)">${comma(PSUM)}</span><span class="lab">includes all the other words</span></div>
+<div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap"><span class="pin">pick: greedy = the top word · sampling = draw by probability</span><span class="pin q">append “Astana”, run the whole model again → next word</span><span class="pin warn">this softmax picks the word; the attention softmax only mixes values</span></div></div>
+<div class="ab" data-in="5" style="left:0;top:180px;width:1110px">
+<div style="display:flex;gap:40px;align-items:flex-start"><svg id="plc" width="470" height="300"></svg>
+<div style="width:560px"><p class="lab">training text says the next token is <span class="k">Astana</span></p><p class="big" style="margin-top:10px">loss = −log p(Astana) = <span id="plv"></span></p>
+<p class="lab" style="margin-top:14px">p(Astana) = <b id="ppv" style="color:var(--ink)"></b></p><input id="pps" type="range" min="0.01" max="0.99" step="0.01" value="0.70" style="width:460px;margin-top:6px">
+<p style="margin-top:12px"><span class="pin" style="white-space:normal">cross-entropy: only the correct token’s probability counts. Sure and right → ≈ 0; sure and wrong → huge</span></p></div></div>
+<div id="pbp" style="margin-top:26px;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="lab" style="margin-right:6px">gradient flows back:</span>${['W<sub>U</sub>','layer 96','…','layer 1: MLP, W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub>','W<sub>P</sub>, W<sub>E</sub>'].map((t,i)=>`${i?'<span class="mut">←</span>':''}<span class="pin warn pb">${t}</span>`).join('')}</div></div>`;
+const E0=[-.3,1.25,1.1],HF=[1.32,1.02,-.32];const it=[['Astana',[1.4,.95,-.4],'var(--k)'],['Nur-Sultan',[1.15,1.25,-.75],'var(--k)'],['Almaty',[.95,.6,.55],'var(--k)'],['banana',[-1.3,.2,.9],'var(--k)'],['the',[-.7,-.3,-1.2],'var(--k)']].map(([w,v,c])=>({id:'u_'+w,v,col:c,label:w,w:2,op:.6}));it.push({id:'e0',v:E0,col:'var(--mut)',label:'',w:2,op:.4,dash:1});it.push({id:'h',v:E0.slice(),col:'var(--ink)',label:'h = E(is)',w:4});r._h=[E0,HF];
+r._s=space3d(r.querySelector('#psp'),{items:it,scale:150,show:[],dy:40});r.querySelectorAll('#ppins .pin').forEach(e=>e.style.whiteSpace='normal');
+const sl=r.querySelector('#pps');const upd=()=>{const p=+sl.value;r.querySelector('#ppv').textContent=p.toFixed(2);r.querySelector('#plv').textContent=(-Math.log(p)).toFixed(2);const W=470,Hh=300,X=v=>30+v*420,Y=v=>Hh-30-v/4.7*250;let d='';for(let k=1;k<=99;k++){const pp=k/100;d+=(k>1?'L':'M')+X(pp).toFixed(1)+' '+Y(-Math.log(pp)).toFixed(1)}r.querySelector('#plc').innerHTML=`<line x1="30" y1="${Hh-30}" x2="460" y2="${Hh-30}" stroke="#596070"/><line x1="30" y1="10" x2="30" y2="${Hh-30}" stroke="#596070"/><text x="440" y="${Hh-8}" fill="var(--mut)" font-size="16" font-family="Inter">p</text><text x="38" y="22" fill="var(--mut)" font-size="16" font-family="Inter">−log p</text><text x="${X(1)-6}" y="${Hh-12}" fill="var(--mut)" font-size="14" font-family="Inter">1</text><path d="${d}" fill="none" stroke="var(--warn)" stroke-width="3"/><circle cx="${X(p)}" cy="${Y(-Math.log(p))}" r="8" fill="var(--q)"/>`};sl.oninput=upd;r._upd=upd;upd()},
+update(r,s,st,c){const S=r._s,h=S.item('h');const[E0,HF]=r._h;S.set(['u_Astana','u_Nur-Sultan','u_Almaty','u_banana','u_the','h'].concat(s>=2?['e0']:[]));h.v=(s>=2?HF:E0).slice();h.col=s>=2?'var(--q)':'var(--ink)';h.label=s>=2?'h':'h = E(is)';h.lx=s>=2?-36:8;h.ly=s>=2?-4:-8;r.querySelector('#p3d').style.visibility=s===1?'hidden':'';
+r.querySelector('#pw').innerHTML=s>=4?'Astana':'&nbsp;';if(s<5){r.querySelector('#pps').value=.7;r._upd()}
+const ts=[...r.querySelectorAll('#prow .tok')];let an=c&&c.anim;later(()=>{if(s<=2){arcs(r,'pa',[{a:ts[1],b:ts[4],c:'k',w:4,lift:70},{a:ts[3],b:ts[4],c:'k',w:5,lift:45},{a:ts[0],b:ts[4],c:'mut',w:1,o:.4,lift:90},{a:ts[2],b:ts[4],c:'mut',w:1,o:.4,lift:55}]);if(an&&c.fresh){an=false;const o=A.on;A.on=true;drawArcs(r,'pa',{delay:400,step:200,dur:800});A.on=o}}else r.querySelector('#pa').innerHTML=''});
+if(!c||!c.anim)return;
+if(s===0&&c.fresh)grow3d(S,['u_Astana','u_Nur-Sultan','u_Almaty','u_banana','u_the','h'],{delay:900,step:120});
+if(s===1&&c.prev===0){const rw=[...r.querySelectorAll('#ptoy .prw')];rw.forEach((w,k)=>A.each(w.children,{opacity:0,transform:'translateY(8px)'},{delay:300+k*2600,dur:400},180));const wu=r.querySelectorAll('#pwu .hl'),wd=r.querySelectorAll('#pwd .hl');A.each(wu,{background:'rgba(242,200,91,0)'},{delay:3400,dur:500},60);A.flash(r.querySelector('#psc [data-i="0"]'),'rgba(242,200,91,.6)',{delay:4100,dur:700});A.each(wd,{background:'rgba(139,200,106,0)'},{delay:6000,dur:500},60)}
+if(s===2&&c.prev===1)A.tween(t=>{h.v=lerp(E0,HF,t)},{delay:300,dur:2200});
+if(s===3&&c.prev===2){const m=r.querySelector('#pmat'),o=r.querySelector('#pout');const cols=9;const sp=[...m.children],os=[...o.children],ls=[...r.querySelectorAll('.pl2')];for(let i=0;i<7;i++){sp.slice(i*cols,(i+1)*cols).forEach(e=>A.flash(e,'rgba(242,200,91,.4)',{delay:300+i*260,dur:420}));A.flash(ls[i],'rgba(242,200,91,.35)',{delay:300+i*260,dur:420});A.from(os[i],{opacity:0,transform:'translateX(-14px)'},{delay:420+i*260,dur:340})}A.flash(os[0],'rgba(242,200,91,.5)',{delay:2400,dur:900})}
+if(s===4&&c.prev===3){const lx=[...r.querySelectorAll('.plx')],ex=[...r.querySelectorAll('.pex')],sm=[...r.querySelectorAll('.psm')],po=[...r.querySelectorAll('.po')].filter(e=>e.textContent!=='⋮');const L=PSM.filter(x=>x[1]!=null).map(x=>x[1]);lx.forEach((e,k)=>A.fly(e,po[k],{delay:100+k*80,dur:700,keepSize:true}));ex.forEach((e,k)=>{A.from(e,{opacity:0},{delay:900+k*120,dur:300});A.count(e,L[k],Math.exp(L[k]),x=>x<1?x.toFixed(2):comma(x),{delay:900+k*120,dur:800})});A.from(r.querySelector('#psum'),{opacity:0},{delay:2000,dur:300});A.count(r.querySelector('#psum'),0,PSUM,x=>comma(x),{delay:2000,dur:700});sm.forEach((e,k)=>{A.from(e.querySelector('.pfl'),{width:'0%'},{delay:2900+k*120,dur:600});A.count(e.querySelector('.ppc'),0,Math.exp(L[k])/PSUM,pct,{delay:2900+k*120,dur:600})});A.fly(r.querySelector('#pw'),r.querySelector('.pnm'),{delay:3900,dur:800,keepSize:true,kf:{opacity:0}})}
+if(s===5&&c.prev===4){const sl=r.querySelector('#pps');A.tween(t=>{const v=t>=1?.7:(t<.4?.7-.69*(t/.4):t<.7?.01+.98*((t-.4)/.3):.99-.29*((t-.7)/.3));sl.value=v;r._upd()},{delay:600,dur:4500,linear:true});A.each([...r.querySelectorAll('.pb')].reverse(),{opacity:.15},{delay:5300,dur:400},300)}}};
+
+SC.title={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:170px;width:1110px;display:flex;align-items:center;gap:60px"><div><p class="lab">Deep Learning · Week 11</p><p style="font:400 84px/1.1 var(--serif);margin-top:18px">Attention and<br>Transformers</p><p class="sm mut" style="margin-top:34px">How a model decides which words to look at, and how that one idea became GPT.</p></div><div style="margin-left:auto;margin-right:40px">${creature({size:170,fluffy:1,col:'#5cc8e6',happy:1,look:[-2,0]})}</div></div>`}};
+SC.brk={mount(r){r.innerHTML=`<div class="ab" style="left:0;top:200px;width:1110px;text-align:center"><div style="display:inline-block">${creature({size:120,happy:1})}</div><p style="font:400 96px var(--serif);margin-top:10px">Break</p><p class="mid mut" style="margin-top:10px">10 minutes</p></div>`}};
+
+CH=['Hook','Why transformers','Inside, at a glance','Vectors and two tools','Attention, one head','Attention at scale','The full transformer','Wrap-up','If time'];
+const CHMIN=[3,13,4,17,24,13,11,6,5];
+const Q={
+dot:{q:'Two embedding vectors point in almost opposite directions. Their dot product is…',o:['large and positive','close to zero','large and negative','exactly 1'],a:2,why:'Dot product = |a||b| cos θ. Opposite directions → cos θ ≈ −1 → large negative number.'},
+wv:{q:'The weights of “creature” are 3.5%, 47.5%, 46.1%, 3.0%. What do they multiply?',o:['the queries','the keys','the value vectors','the logits'],a:2,why:'Δ = Σ w<sub>j</sub> v<sub>j</sub>: a weighted sum of value vectors, added to E(creature).'},
+mask:{q:'Why set scores above the diagonal to −∞ before softmax?',o:['to speed up the matrix product','so a token cannot see the later tokens it is trained to predict','to make some weights negative','to save memory'],a:1,why:'Every position predicts the next token in the same pass. Seeing the future would be copying the answer. e<sup>−∞</sup> = 0 removes it exactly.'},
+fin:{q:'Where is the next token actually chosen?',o:['the softmax inside attention','the softmax after W<sub>U</sub>, over the vocabulary','the causal mask','the MLP'],a:1,why:'Attention softmax is over positions and only mixes values. The output softmax over 50,257 tokens gives the next-token distribution.'}};
+const S=[];
+function step(ch,scene,t,subs,extra={}){subs.forEach((x,i)=>S.push(Object.assign({ch,scene,sub:i,t,c:x[0],n:x[1]},extra)))}
+function quiz(ch,key,t){step(ch,'quiz:'+key,t,[[['Ask the room first. 20–30 seconds.'],'Read the question out loud. Students vote with fingers (1–4). Students can also click an option to reveal.'],[['Reveal and explain.'],Q[key].why.replace(/<[^>]+>/g,'')]],{q:Q[key]})}
+
+step(0,'title','Attention and Transformers',[[['Week 11 · 2 hours','Goal: understand one attention head well, then see how GPT is built from it'],'Welcome. Today: how a model decides which earlier words matter for the current word. By the end you should be able to compute one attention head by hand and explain how GPT is put together. The fluffy blue creature on the right will come back: it is our running example.\nPlan: why we need attention, the big picture, vectors and two tools, attention step by step, break, then attention at scale and the full transformer.']]);
+step(0,'hook','A pronoun puzzle',[[['Read the sentence.'],'Read it out. Ask: what does “it” refer to? Everyone says “the animal”.'],[['Change one word: tired → wide'],'Now “wide”: “it” is the street. One word, far from “it”, decides. For a model “it” is just a token; it must look at other tokens and decide which matter. That is attention. We come back to this sentence at the end.']]);
+
+step(1,'nexttok','What a language model does',[[['Input: text so far','Task: predict the next token'],'Bridge from the hook: before we talk about “it”, what does a language model actually do? Start from the outside. A language model gets text and predicts what comes next. The box is a transformer: one big function with billions of learned weights. Do not open it yet.'],[['Output: a probability for every token'],'Not one word, a distribution over the whole vocabulary (50,257 tokens in GPT-2/3). Astana ≈ 70%, Nur-Sultan 16%, Almaty 9%. Illustrative but realistic numbers.'],[['Predict → sample → append → repeat'],'Generation: pick a token from the distribution, append it, run again on the longer text.'],[['Sampling: not always the top token'],'“in” was not the top token. Sampling by probability keeps text from being repetitive. Temperature controls this (chapter 3).'],[['A chatbot is the same loop'],'ChatGPT or Claude: your message plus the reply so far is the text. Every word of a long answer comes from this loop.']]);
+step(1,'story','The answer can be far away',[[['Predict the blank.'],'Bridge: to predict well, a model sometimes needs a word that is far back. Ask the room for the blank.'],[['Clue far back, trap nearby'],'Shymkent, about 30 tokens back. Almaty is a trap: more recent, also a city. A good model must look far back and choose the right token.'],[['Before 2017: RNNs'],'Recurrent networks read left to right. After every token the hidden state h is rewritten: h_t = tanh(W_h h_(t−1) + W_x x_t). Watch the bar: information about Shymkent fades as h is overwritten. Illustrative, not measured. In training, gradients also shrink through many tanh steps (vanishing gradients). LSTMs help but do not solve it.'],[['Three problems'],'1: one fixed-size vector for any length of text. 2: long-range information fades. 3: strictly sequential, token 1,000 waits for token 999, so GPUs sit mostly idle. The transformer fixes all three.'],[['The fix: look back directly'],'Keep every token’s vector and let the blank look at each one directly, with a weight. Arc thickness = weight, most on Shymkent. No fading with distance, no bottleneck, all positions computed in parallel. The rest of the lecture: how the weights are computed. History in one line (the label): attention was first added to RNN translators in 2014 (Bahdanau, Cho, Bengio); in 2017 “Attention Is All You Need” (Vaswani et al.) removed the RNN completely and kept only attention plus small MLPs. That is the Transformer; every GPT is one.']]);
+
+step(2,'glance','Inside, at a glance',[[['Text → tokens → vectors'],'Bridge: we know why attention exists. Before details, the whole machine in one picture. Text is cut into tokens, words or pieces (“Kazakhstan” may be split). Each token becomes a vector: 12,288 numbers in GPT-3.'],[['Up through 96 layers','Each: attention → MLP'],'The vectors go in at the bottom of the stack and come out at the top. Each layer = attention (vectors exchange information, “creature” can absorb “fluffy”) then an MLP (each vector on its own). GPT-3 stacks 96 of them, each with its own weights. Watch the pulse climb the stack.'],[['Out at the top → next-token probabilities'],'At the top, the last vector becomes a probability for every token. Then the generation loop. Today we open the attention block.']]);
+
+step(3,'embed','Tokens and embeddings',[[['Running example → tokens'],'Bridge: to open the attention block we need vectors for words (embeddings and positions) and two tools (dot product, softmax). This chapter builds them. This sentence follows us through the lecture (same example as 3Blue1Brown). The tokenizer splits text into tokens from a fixed vocabulary, each with an integer ID: its position in the vocabulary list. IDs here are illustrative. For simplicity we treat “verdant” as one token.'],[['Token ID = column number in W_E'],'What is the ID for? It is just the token’s index in the vocabulary, nothing more: “creature” is token 7185, so it uses column 7185 of the embedding matrix W_E (the arrow). The ID itself carries no meaning; the meaning is learned in that column. W_E has one column per vocabulary token: 12,288 × 50,257 ≈ 617 M weights in GPT-3, learned by gradient descent like any layer. (Real GPT-2 vocabulary: ID 0 is “!”, the last ID 50,256 is the end-of-text token; 7185 here is illustrative.)'],[['Look up the column: E(creature)'],'Embedding = column lookup (same as one-hot × W_E). 12,288 numbers; we show a few, ⋮, and the last.']]);
+step(3,'space2','Embedding space',[[['Similar meaning → nearby'],'Each embedding is an arrow in a 12,288-D space; this is a 3-D picture with illustrative positions. Animals, cities, colours and motion verbs form groups. Nobody labelled them: training on prediction puts words used in similar contexts close together. Drag to rotate.'],[['man, woman, king'],'Not just positions: directions carry meaning.'],[['woman − man is a direction'],'Subtracting two vectors gives a direction, roughly “male → female”.'],[['king + (woman − man) ≈ queen'],'Slide that direction to king and you land near queen. Known from word2vec (Mikolov 2013), also visible in GPT embeddings.'],[['country → capital: same shift'],'Another direction, the same arrow for each pair, approximately. Attention will move vectors along directions like these.']]);
+step(3,'position2','Position vectors',[[['Order is not in the embedding'],'E(dog) is the same wherever “dog” appears. Attention compares vectors as a set, so “dog bites man” and “man bites dog” give the same three vectors.'],[['Position → a vector: same trick as tokens'],'How does a position become a vector? Exactly like a token: a lookup. GPT-3 has a second learned matrix W_P with one column per position, 0 to 2,047. Position 2 → take column 2 → P(2), 12,288 numbers. W_P is trained by gradient descent together with everything else, so the model decides what “being at position 2” looks like. (The original 2017 Transformer used a fixed formula instead: sine and cosine waves of different frequencies; many modern models use rotary embeddings, RoPE, which rotate q and k by an angle that depends on the position.)'],[['Input = E(token) + P(position)'],'Add the two vectors. The sum enters the first layer. “blue” at position 7 would get P(7), so the same word gives a different input. Now word order is in the vectors.']]);
+step(3,'dot2','Dot product',[[['Tool 1: how well do two vectors match?','Multiply entries, add up'],'First tool. Why: attention has to measure how well one token matches another, and the dot product is how. Multiply matching entries of two vectors and add: one number. Watch the three terms and the sum.'],[['Geometry: |a||b| cos θ'],'b turns once on its own: same direction positive, perpendicular ≈ 0, opposite negative. Then drag it yourself; ask students to predict the sign first. Related words have larger dot products (cat·dog ≫ cat·Astana). Attention uses this to score how well two vectors match.'],[['Where it shows up in this lecture'],'Why learn it now: the dot product is the engine of the whole model. 1) Attention: q · k scores how well a key answers a query (chapter 4, our 26.7 for creature · fluffy). 2) Every matrix × vector is just many dot products, one per row (W_Q · E, W_K · E, W_V · E, the MLP). 3) The output: the last vector · each row of W_U gives one logit per token (chapter 6). So whenever you see “how well does X match Y?”, think dot product.']]);
+step(3,'softmax','Softmax',[[['Logits → e^x'],'Second tool, used twice in this lecture: attention scores → attention weights (chapter 4), and logits → next-token probabilities (chapter 6). The model outputs logits, any real numbers. e^x makes them positive and keeps the order; big gaps grow (8.6 vs 7.1 → 5,432 vs 1,212).'],[['÷ sum → probabilities'],'Divide each by the sum: that is softmax. Astana ≈ 70%. (Here over 8 tokens; the model sums over all 50,257.)'],[['Temperature: e^(x/T)'],'Move the slider. T < 1 sharpens toward the top token; T → 0 is always taking the top token. T > 1 flattens. Attention uses softmax to turn scores into weights.']]);
+quiz(3,'dot','Quick check: dot product');
+
+step(4,'mole','One word, many meanings',[[['Same token → same vector'],'Bridge: we have vectors and the two tools. Now one attention head, on our running sentence. First, why we need it: animal, chemistry unit, skin spot. After the lookup all three are identical vectors: no context yet.'],[['Context should shift it'],'We want each vector shifted by a Δ toward the right meaning. Attention computes this Δ. Now: how.']]);
+step(4,'goal2','The goal in our example',[[['E(creature): no context'],'Back to our creature. Its embedding only knows “a creature”.'],[['+ Δ from fluffy and blue'],'Adjectives should update the noun. E′ = E + Δ, where Δ carries fluffy and blue: our creature becomes a fluffy blue creature. Two questions drive the rest of the chapter. Question 1: which words should creature listen to? Answered by queries and keys (next slides). Question 2: what do those words send? Answered by values.']]);
+step(4,'qk','Queries and keys',[[['q = W_Q · E'],'Question 1 starts here. A learned matrix W_Q maps the 12,288-D embedding to a 64-D query. Each output number is one row of W_Q dotted with E: watch the row and the number light up together. In this head the noun asks “any adjectives before me?”. d_k = 64 like the original paper; GPT-3 uses 128.'],[['k = W_K · E'],'A second matrix W_K gives each token a key, also 64-D: what the token is, for matching. Adjectives get keys that answer the creature’s query. Every token gets both a q and a k, with the same two matrices.']]);
+step(4,'qkt:4','Scores → weights, in one table',[[['Rows: queries · Columns: keys'],'This is the table 3Blue1Brown uses. Down the side, each token becomes E, then q via W_Q: rows are who is asking. Across the top, each token becomes E, then k via W_K: columns are who is being looked at. Each cell will be one q · one k. (The video puts queries in columns; we use rows, like the paper and PyTorch: softmax(dim=−1). Same thing, transposed.)'],[['Row “creature”: q · every k'],'Fill only the creature row. Each cell is a dot product of 64 terms; the pin zooms into creature · fluffy = 26.69. fluffy and blue win. Later tokens stay empty for now: GPT only looks back, chapter 5 explains why.'],[['÷ √d_k = 8'],'Divide the row by √64 = 8 to keep the numbers in a good range for softmax (more in chapter 5).'],[['softmax along the row → weights'],'Same two steps as chapter 3. e^x: e^0.72 = 2.06, e^3.34 = 28.10, e^3.31 = 27.30, e^0.56 = 1.75; sum 59.2. Divide: 3.5%, 47.5%, 46.1%, 3.0%. Watch each cell turn into e^x and then into its percentage. These are the attention weights of “creature”. Question 1 answered: listen to fluffy and blue.']]);
+step(4,'dragq','Try it: move the query',[[['Drag q','Weights update live'],'2-D toy keys. Drag the query toward fluffy and blue, then toward a. Ask: where do I put q so the weights are even? (Similar dot product with all keys, e.g. near the origin.)']]);
+step(4,'kv','Why not just send the key?',[[['Keys are made to be found'],'Question 2: what do fluffy and blue send? Students will ask: we already have the keys, why not add them to E? Look at what the keys of fluffy, blue and verdant must do: all three have to match the same query (“any adjectives before me?”), so training makes them point in almost the same direction. A key says THAT a token is an adjective, not WHICH one. If creature received the keys, it would learn “there were some adjectives”, and nothing about fluffy or blue.'],[['Values are made to be sent'],'So each token gets a second, separate vector: the value. Values are free to point in their own directions, fluffy-ness, blue-ness, because nothing has to match them. Adding them gives the creature the actual content. Two jobs, two learned matrices: W_K for matching, W_V for content. (And a practical reason: k has 64 numbers, E has 12,288, so a key cannot even be added to E.)']]);
+step(4,'value','Values and the update',[[['v = W_V · E'],'Third matrix: W_V gives each token its value, the content it sends (we just saw why it can’t be the key). The value is 12,288-D because it is added to the embedding (chapter 6: how W_V is made smaller).'],[['Δ = Σ weight × value','≈ ½ fluffy + ½ blue'],'The point of this slide: the attention weights from before now decide how much of each token’s value the creature receives. Above each token: its weight bar, the output of the softmax we already applied to the scores (same 3.5 / 47.5 / 46.1 / 3.0%). No new softmax here: softmax is applied once, to the scores; then the weights multiply the values, as in softmax(QKᵀ/√d_k)·V. Below: its value vector, shrunk by that weight: fluffy and blue stay big, a and creature almost vanish. The arrows into Δ are as thick as the weights. Add everything up: Δ is basically half of fluffy’s value plus half of blue’s. That is exactly the “fluffy and blue” information the creature needed. Numbers are computed, e.g. first entry: 0.035·(−0.2) + 0.475·2.1 + 0.461·(−0.3) + 0.030·(−0.4) ≈ +0.8.'],[['E′ = E + Δ'],'Add Δ to the embedding. The creature now carries fluffy and blue.']]);
+step(4,'update3d','The update, in space',[[['E + Δ'],'Same thing as a picture: Δ is mostly the fluffy and blue values.'],[['E′: a fluffy blue creature'],'The arrow moves toward fluffy, blue things. Illustrative 3-D.']]);
+step(4,'formula','The whole head in one line',[[['softmax(QKᵀ/√d_k) V'],'The formula from the paper. Nothing new: we already did every part for one token. Q and K make the table, softmax makes the weights, V gives the values.'],[['Every part, mapped'],'Stack all queries as rows of Q and all keys as rows of K. QKᵀ: every score at once, an 8 × 8 grid. ÷ 8. Softmax row by row. × V mixes the values: one Δ per token. One matrix product, perfect for a GPU.']]);
+quiz(4,'wv','Quick check: values');
+step(4,'recap:mid','Recap before the break',[[['Five steps of one head'],'Have a student read them aloud. Then break.']],{items:['Each token: q = W<sub>Q</sub>E, k = W<sub>K</sub>E, v = W<sub>V</sub>E','Scores: q<sub>i</sub> · k<sub>j</sub> / √d<sub>k</sub>, only for j ≤ i','Weights: softmax over each row','Update: Δ<sub>i</sub> = Σ<sub>j</sub> w<sub>ij</sub> v<sub>j</sub>, then E′ = E + Δ','W<sub>Q</sub>, W<sub>K</sub>, W<sub>V</sub> are learned by gradient descent, like any layer']});
+step(4,'brk','Break',[[['10 minutes'],'Break. Next: the full grid, masking, multiple heads, and the full transformer.']],{brk:1});
+
+step(5,'qkt:5','Every row at once',[[['All queries · all keys'],'Bridge after the break: same table, every row. Three new ideas in this chapter: training, the mask, multiple heads. Back to the table from chapter 4, now with every row: all queries times all keys, ÷ 8. This whole table is QKᵀ/√d_k. The creature row drops in first: the same numbers as before, now with scores for later tokens too.'],[['Training: each row predicts its next token'],'How is this trained? Each row is a training example: its final vector must predict the token after it (right column). 8 tokens → 7 examples, all in one forward pass, in parallel; an RNN would need 8 sequential steps. Problem: row creature can see roamed, which is its answer.'],[['Causal mask: −∞ above the diagonal'],'Before softmax, every future score becomes −∞. A token sees only itself and earlier tokens.'],[['Softmax per row → future weights = 0'],'e^(−∞) = 0, so future weights are exactly 0 and every row still sums to 1. Dot size = weight. Row creature = 3.5 / 47.5 / 46.1 / 3.0, the chapter 4 numbers. At generation time future tokens do not exist anyway.']]);
+step(5,'scale','Why divide by √d_k',[[['Raw scores grow with d_k','Watch the slider'],'A dot product sums d_k terms, so with entries of size ~1 its spread is ~√d_k. The slider runs once: at ÷1 the weights jump toward 56/44/0/0; with bigger d_k it gets worse. A saturated softmax has gradients ≈ 0, so the network barely learns. ÷ √d_k keeps scores around 1.']]);
+step(5,'adjs','Several adjectives, one noun',[[['Row “forest”: weight by own score'],'Question students ask: several adjectives? Each weight depends on its own q · k: fluffy 35, blue 30, verdant 27%. Unrelated tokens (a, the) send almost nothing.'],[['This head can be wrong'],'fluffy and blue describe the creature, not the forest; this toy head only asks “adjective?”. Position information lets trained heads prefer nearby words, and many heads and layers refine the result.']]);
+step(5,'heads','Multi-head attention',[[['One head = one kind of relation'],'One head learns one pattern, here adjective → noun.'],[['Many heads, all Δs added','GPT-3: 96 heads per layer'],'Other heads learn other patterns: previous token, verb → subject (illustrative). Each has its own W_Q, W_K, W_V and its own Δ, all in parallel, all added to the vector.']]);
+step(5,'cost','The cost: n²',[[['Grid = n × n','Watch the slider'],'Context size n = tokens the model sees at once. The grid has n² cells per head per layer. GPT-3: n = 2,048 → 4.2 M scores per head per layer. Double n → 4× work. Why long context is expensive; research on cheaper attention (FlashAttention for memory, sparse/linear variants).']]);
+quiz(5,'mask','Quick check: mask');
+
+step(6,'layers2','Layers and the MLP',[[['One layer = attention + MLP'],'Bridge: we understand one attention block. Now zoom out to the whole model from chapter 2. Attention then MLP, repeated: 96 layers in GPT-3, each with its own weights.'],[['+ = residual: add, don’t replace'],'Watch the vector travel: at each + the block’s output is added. Refined step by step; helps gradients through 96 layers. Same size everywhere. (Skip layer normalization unless asked.)'],[['MLP: up ×4, ReLU, down'],'The familiar fully connected network: linear up to 4× width, ReLU/GELU, linear back down, add. Each position on its own: no communication between tokens.'],[['Where facts may live'],'3Blue1Brown’s example: a neuron detects “Michael Jordan” and adds “basketball”. Real neurons are messier (superposition). 2 × 12,288 × 49,152 ≈ 1.2 B weights per layer: most parameters are in MLPs.']]);
+step(6,'pred','One prediction, end to end',[[['Back to “The capital of Kazakhstan is”','h starts as just “is”'],'Now we can finally answer how the prediction is made, on our very first example. The model predicts the next token from the vector of the LAST token, h, the vector of “is”. At the start h = E(is): it only means “is” and points nowhere near Astana. Grey = h. Yellow = rows of the unembedding matrix W_U, one per vocabulary token (Astana, Nur-Sultan, Almaty, banana, the). Illustrative 3-D.'],[['How h gets its meaning','attention adds values, the MLP adds a stored fact'],'Same real-looking vectors as before (12,288 numbers, only a few shown). Row 1, attention at “is” works exactly like the creature: its query matches the keys of “capital” and “Kazakhstan”, softmax gives about 45% and 50%, and their values are added: h = E(is) + 0.45·v_capital + 0.50·v_Kazakhstan. That is all “h now means the capital of Kazakhstan” means: pieces of those words’ values added on top of “is”. Row 2, MLP part 1: W_up has 49,152 rows, each row is a detector. Every row · h gives one score (tool 1 again). Row 1 happens to match “capital of Kazakhstan” and gives 3.1. ReLU sets the negative scores to 0, so only detectors that matched stay. Row 3, MLP part 2: W_down has one column per detector. The output is each column times its score, added up; column 1 × 3.1 dominates, and column 1 points roughly in the Astana direction. Add the output to h: h′ now has a strong Astana part. If asked: W_up rows act like keys, W_down columns like values, h like the query; unlike attention they are fixed and learned in training, not taken from the sentence, which is why facts are thought to live in the MLPs. Nobody labels these directions; “capital of Kazakhstan” and “Astana direction” are our description of what the row and column line up with. In a real model this is spread over many heads, neurons and layers.'],[['After 96 layers, h points toward Astana'],'Watch h move. In the layers, attention lets “is” pull in “capital” and “Kazakhstan” (the arcs), and MLPs add the stored fact. By the top layer, h points almost the same way as the row for Astana. This is why attention matters for prediction: without it, “is” could never know which country we are talking about.'],[['logit = row of W_U · h'],'Tool 1 again. W_U has one row per vocabulary token. Each logit is that row dotted with h: watch each row light up and its logit appear. The row that points most the same way as h (the smallest angle, like the 3-D picture before) gives the biggest dot product: Astana 8.6, Nur-Sultan 7.1, Almaty 6.6 … banana −3.1. If a student asks: nothing attends to anything here. It is only the dot product from chapter 3, done once per vocabulary word; attention happened earlier, inside the layers, and that is what turned h toward Astana.'],[['logits → e^x → ÷ sum → probabilities','pick → append → repeat'],'Tool 2 again, the same two steps as chapter 3, now on these logits. Each logit slides over from the previous step. Step 1, e^x: e^8.6 ≈ 5,432 for Astana, e^7.1 ≈ 1,212, e^6.6 ≈ 735 … e^−3.1 ≈ 0.05 for banana. Step 2: divide by the sum over all 50,257 words, about 7,802: Astana 5,432 / 7,802 ≈ 70%, Nur-Sultan 16%, Almaty 9%, banana ≈ 0%. Pick a token (greedy or sampling with temperature), append it, run the whole model again: the loop from chapter 1. Common confusion: this softmax picks the word; the softmax inside attention only mixes values.'],[['Training: loss = −log p(correct token)'],'How does the model learn to do this? In training we know the true next token (Astana). Cross-entropy loss = −log p(Astana). At p = 0.70 the loss is 0.36; the slider shows p → 0.01 gives 4.6, p → 0.99 gives ≈ 0.01. Backpropagation sends the gradient of this loss back through W_U, every layer (MLPs, W_Q, W_K, W_V) and the embeddings W_P, W_E. Every matrix in this lecture is learned this way, from billions of such predictions, all rows of the table at once (chapter 5).']]);
+step(6,'encdec','The original Transformer',[[['Encoder (no mask) + decoder (masked)'],'The 2017 paper was for translation. The encoder reads the whole English sentence without a mask; the decoder writes the French with a causal mask.'],[['Cross-attention: French asks, English answers'],'The decoder has one extra attention: queries come from the French word being written, keys and values from the encoded English. Same formula as today. Watch each French word draw a line to the English word it attends to: la → the, zone → Area, économique → Economic, européenne → European. The lines cross: French puts adjectives after the noun, and the model learned this reordering by itself. This idea started in 2014 (Bahdanau, Cho, Bengio) inside RNN translators; the Transformer kept it and dropped the RNN. GPT keeps only the decoder (no encoder, no cross-attention).']]);
+step(6,'family','The family',[[['BERT · GPT · ViT'],'BERT: encoder only, sees both sides, fill in the blank. GPT: decoder only, causal, next token: what we built. ViT: image patches as tokens. Same attention works for images, audio, proteins.']]);
+
+step(7,'itdemo','Back to “it”',[[['“tired” → it = animal'],'Back to the puzzle from the very start. In one illustrative later-layer head, “it” attends to animal.'],[['“wide” → it = street'],'Change one word, the pattern changes. Earlier layers already moved “tired” or “wide” into nearby vectors, so the query of “it” matches a different key. The mechanism we computed by hand.']]);
+step(7,'recap:all','Summary',[[['The whole lecture'],'Read through. Ask if anything is unclear.']],{items:['A language model predicts a distribution over the next token; text is generated one token at a time','Tokens → embeddings (+ positions); meaning is in positions and directions','One head: queries, keys, values; softmax(QKᵀ/√d<sub>k</sub>)V; Δ added to each vector','Causal mask: no looking ahead, so one pass trains every position in parallel','Many heads per layer, attention + MLP per layer, 96 layers, then W<sub>U</sub> and softmax']});
+quiz(7,'fin','Final check');
+step(7,'next','Where to go next',[[['Watch, read, build','Questions?'],'Recommend the 3Blue1Brown videos first. For the lab: nanoGPT. Open for questions. If there is time left, the next chapter has two extras.']]);
+
+step(8,'lowrank','If time: making W_V smaller',[[['Full W_V: 12,288 × 12,288'],'W_V would be ≈ 151 M weights per head; W_Q + W_K together are 3.1 M.'],[['W_V = W↑ · W↓'],'Factor it: W↓ (128 × 12,288) squeezes to 128 numbers, W↑ maps back. 48× fewer weights. Each head sends a 128-number message; 96 heads × 128 = 12,288. In papers: values are 128-D and W↑ for all heads together is W_O.']]);
+step(8,'params','If time: where the 175 B weights are',[[['Embedding, attention, MLP, unembedding'],'GPT-3 sizes. MLP ≈ 2/3, attention ≈ 1/3. Matches 3Blue1Brown ch. 7.']]);
+
+(function(){const n={};S.forEach(s=>n[s.ch]=(n[s.ch]||0)+1);let t=0,k={};const start=[];let acc=0;CHMIN.forEach((m,i)=>{start[i]=acc;acc+=m+(i===4?10:0)});S.forEach(s=>{k[s.ch]=(k[s.ch]||0);s.at=start[s.ch]+CHMIN[s.ch]*k[s.ch]/n[s.ch];k[s.ch]++;if(s.brk)s.at=start[4]+CHMIN[4]})})();
+STEPS=S;start();
+
+</script>
+</body>
+</html>
